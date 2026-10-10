@@ -1,0 +1,96 @@
+:root {
+  --void-0: #08090b;
+  --void-1: #0b0c0f;
+  --void-2: #111318;
+
+  --moon: #d4d6e2;
+  --moon-bright: #f0f2f6;
+  --moon-faint: rgba(212, 214, 226, 0.32);
+  --moon-ghost: rgba(212, 214, 226, 0.07);
+
+  --aurora: #f0f2f6;
+  --aurora-faint: rgba(240, 242, 246, 0.35);
+
+  --dim: #6f7594;
+  --crimson: #c25b74;
+
+  --line: rgba(199, 205, 244, 0.13);
+
+  --bass: 0;
+  --mid: 0;
+  --treble: 0;
+
+  --radius-card: 16px;
+
+  --font-display: 'Sora', sans-serif;
+  --font-body: 'Sora', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  --ease-drift: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@property --acc-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+@property --acc-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d4d6e2;
+}
+
+@property --acc-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+@property --hz-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #262a33;
+}
+
+@property --hz-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1f2229;
+}
+
+@property --hz-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3a4050;
+}
+
+@property --acc-grad-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+@property --acc-grad-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d4d6e2;
+}
+
+@property --acc-grad-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+:root {
+  --acc-a: #f0f2f6;
+  --acc-b: #d4d6e2;
+  --acc-glow: #f0f2f6;
+  --acc-grad-a: #f0f2f6;
+  --acc-grad-b: #d4d6e2;
+  --acc-grad-glow: #f0f2f6;
+  --hz-a: #262a33;
+  --hz-b: #1f2229;
+  --hz-glow: #3a4050;
+}

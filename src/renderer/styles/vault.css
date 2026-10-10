@@ -1,0 +1,71 @@
+#drop-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--void-0) 78%, transparent);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-drift);
+  pointer-events: none;
+}
+
+#drop-veil.hover,
+#drop-veil.copying {
+  opacity: 1;
+}
+
+#drop-veil .drop-word {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(16px, 1.45vw, 26px);
+  letter-spacing: 0.1em;
+  color: var(--acc-a);
+  text-shadow: 0 0 24px color-mix(in srgb, var(--acc-glow) 40%, transparent);
+}
+
+#drop-veil .drop-count {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: var(--moon);
+}
+
+#vault-move-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--void-0);
+  opacity: 0;
+  transition: opacity 300ms var(--ease-drift);
+  pointer-events: none;
+}
+
+#vault-move-veil.on {
+  opacity: 1;
+  pointer-events: all;
+}
+
+#vault-move-veil .vault-move-title {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(16px, 1.45vw, 26px);
+  letter-spacing: 0.1em;
+  color: var(--acc-a);
+  text-shadow: 0 0 24px color-mix(in srgb, var(--acc-glow) 40%, transparent);
+}
+
+#vault-move-veil .vault-move-count {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: var(--moon);
+}

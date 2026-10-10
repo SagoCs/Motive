@@ -1,0 +1,494 @@
+body.song-river-active #carousel-content {
+  visibility: hidden;
+}
+
+.rv2-root {
+  position: fixed;
+  z-index: 16;
+  display: none;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--rv2-fade, 120px), #000 calc(100% - var(--rv2-fade, 120px)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--rv2-fade, 120px), #000 calc(100% - var(--rv2-fade, 120px)), transparent 100%);
+}
+
+.rv2-root.on {
+  display: block;
+}
+
+/* STEP TWO A/B (fullscreen-lag hunt): hard vanish — the whole river leaves the
+   picture while the expanded view is up. Revert to `visibility: hidden` to
+   restore the soft cloth if the owner's verdict goes the other way. */
+.rv2-root.on.parked {
+  display: none;
+}
+
+.rv2-root.on.parked .rv2-card {
+  visibility: hidden !important;
+}
+
+#artist-river,
+#all-river {
+  z-index: 26;
+  transition: opacity 360ms var(--ease-drift);
+}
+
+#playlist-river {
+  z-index: 26;
+  transition: opacity 360ms var(--ease-drift);
+}
+
+#queue-river {
+  z-index: 28;
+  opacity: 0.8;
+  transition: opacity 800ms var(--ease-drift);
+}
+
+#artist-river.pre,
+#all-river.pre,
+#playlist-river.pre,
+#queue-river.pre {
+  opacity: 0.001;
+  pointer-events: none;
+}
+
+#artist-river.pre,
+#artist-river.pre .rv2-card,
+#artist-river.pre .rv2-void,
+#all-river.pre,
+#all-river.pre .rv2-card,
+#all-river.pre .rv2-void,
+#playlist-river.pre,
+#playlist-river.pre .rv2-card,
+#playlist-river.pre .rv2-void,
+#queue-river.pre,
+#queue-river.pre .rv2-card,
+#queue-river.pre .rv2-void {
+  pointer-events: none;
+}
+
+#artist-river.sinking .rv2-card,
+#all-river.sinking .rv2-card,
+#playlist-river.sinking .rv2-card,
+#playlist-river.sinking .playlist-void-note {
+  opacity: 0 !important;
+  transition: opacity 220ms var(--ease-drift);
+}
+
+#artist-river-floor,
+#all-river-floor,
+#playlist-river-floor {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: var(--void-0);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 280ms var(--ease-drift),
+    visibility 0s linear 280ms;
+}
+
+#artist-river-floor.on,
+#all-river-floor.on,
+#playlist-river-floor.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 280ms var(--ease-drift);
+}
+
+#queue-river-floor {
+  position: fixed;
+  inset: 0;
+  z-index: 27;
+  background: color-mix(in srgb, var(--void-0) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 800ms var(--ease-drift),
+    visibility 0s linear 800ms;
+}
+
+#queue-river-floor.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 800ms var(--ease-drift);
+}
+
+.rv2-cap {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--moon-faint);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.rv2-card:hover .rv2-cap {
+  opacity: 1;
+}
+
+.rv2-cap.cap-accent {
+  color: color-mix(in srgb, var(--acc-a) 80%, var(--moon-bright));
+  transition: opacity 180ms ease, color 700ms ease
+}
+
+.rv2-card.rv2-ghost {
+  pointer-events: none;
+}
+
+#queue-river .rv2-card.rv2-ghost {
+  pointer-events: auto;
+}
+
+.rv2-departing {
+  opacity: 0 !important;
+  pointer-events: none;
+  transition: opacity 280ms var(--ease-drift);
+}
+
+.rv2-world {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.playlist-void-note {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 360ms var(--ease-drift);
+}
+
+.playlist-void-note.on {
+  opacity: 1;
+}
+
+.playlist-void-note-main {
+  font: 300 30px/1.2 var(--font-display);
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--acc-a) 60%, var(--moon-bright));
+  text-shadow: 0 0 26px color-mix(in srgb, var(--acc-glow) 24%, transparent);
+  transition: color 700ms ease, text-shadow 700ms ease
+}
+
+.playlist-void-note-hint {
+  font: 300 13px/1.4 var(--font-display);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--moon-bright) 58%, transparent);
+}
+
+.rv2-void {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.rv2-card {
+  position: absolute;
+  top: 0;
+  contain: layout style;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--moon) 20%, rgba(210, 218, 255, 0.14));
+  background: linear-gradient(170deg, rgba(17, 23, 46, 0.82), rgba(7, 10, 22, 0.9));
+  box-shadow:
+    inset 0 0 30px rgba(160, 170, 220, 0.08),
+    inset 0 1px 0 color-mix(in srgb, var(--moon) 10%, transparent);
+  pointer-events: auto;
+
+  user-select: none;
+  touch-action: none;
+}
+
+.rv2-card-plain {
+  display: flex;
+  align-items: flex-end;
+}
+
+.rv2-card.committed {
+  border-color: color-mix(in srgb, var(--acc-a) 78%, rgba(238, 240, 255, 0.45));
+  box-shadow:
+    inset 0 0 34px color-mix(in srgb, var(--acc-glow) 30%, transparent),
+    0 0 30px color-mix(in srgb, var(--acc-glow) 26%, transparent),
+    0 0 90px color-mix(in srgb, var(--acc-glow) 16%, transparent);
+  transition: border-color 700ms ease, box-shadow 700ms ease
+}
+
+.rv2-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.rv2-art .rv2-art-full {
+  opacity: 0;
+  transition: opacity 220ms var(--ease-drift);
+}
+
+.rv2-art .rv2-art-full.on {
+  opacity: 0.85;
+}
+
+.rv2-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.85;
+}
+
+.rv2-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    175deg,
+    color-mix(in srgb, var(--rv2-tone, transparent) 16%, rgba(13, 18, 36, 0.16)) 30%,
+    color-mix(in srgb, var(--rv2-tone, transparent) 24%, rgba(5, 8, 18, 0.6)) 100%
+  );
+}
+
+.rv2-text {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  bottom: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 400 20px/1.2 var(--font-display);
+  color: var(--moon-bright);
+  text-shadow: 0 1px 8px rgba(3, 5, 12, 0.85);
+}
+
+.rv2-card-plain .rv2-text {
+  font-size: 24px;
+}
+
+.rv2-title {
+  color: inherit;
+}
+
+.rv2-meta {
+  color: color-mix(in srgb, var(--moon-bright) 66%, transparent);
+}
+
+.rv2-meta::before {
+  content: ' — ';
+}
+
+#artist-title,
+#playlist-title,
+#all-title {
+  position: fixed;
+  left: 50%;
+  top: 91px;
+  transform: translate(-50%, -50%);
+  z-index: 26;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms var(--ease-drift);
+}
+
+#artist-title.on,
+#playlist-title.on,
+#all-title.on {
+  opacity: 1;
+}
+
+.world-title-name {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(12px, 0.83vw, 16px);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--moon-bright);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--acc-glow) 55%, transparent);
+  transition: text-shadow 700ms ease
+}
+
+.world-title-sub {
+  margin-top: 7px;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--moon-bright);
+  opacity: 0;
+  transition: opacity 200ms var(--ease-drift);
+}
+
+.world-title-sub.on {
+  opacity: 1;
+}
+
+#queue-title {
+  position: fixed;
+  left: 50%;
+  top: 91px;
+  transform: translate(-50%, -50%);
+  z-index: 29;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(12px, 0.83vw, 16px);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--moon-bright);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--acc-glow) 55%, transparent);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 800ms var(--ease-drift), text-shadow 700ms ease;
+}
+
+#queue-title.on {
+  opacity: 1;
+}
+
+#queue-clear {
+  position: fixed;
+  left: 50%;
+  top: 128px;
+  transform: translate(-50%, -50%);
+  z-index: 29;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--acc-a) 70%, var(--moon-bright));
+  text-shadow: 0 0 16px color-mix(in srgb, var(--acc-glow) 55%, transparent);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 280ms var(--ease-drift),
+    visibility 0s linear 280ms,
+    color 280ms var(--ease-drift),
+    text-shadow 280ms var(--ease-drift);
+}
+
+#queue-clear.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 280ms var(--ease-drift),
+    visibility 0s linear,
+    color 280ms var(--ease-drift),
+    text-shadow 280ms var(--ease-drift);
+}
+
+#queue-clear.armed {
+  color: #e0685c;
+  text-shadow: 0 0 14px rgba(224, 104, 92, 0.4);
+}
+
+.artist-void-note {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 360ms var(--ease-drift);
+}
+
+.artist-void-note.on {
+  opacity: 1;
+}
+
+.artist-void-note-main {
+  font: 300 30px/1.2 var(--font-display);
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--acc-a) 60%, var(--moon-bright));
+  text-shadow: 0 0 26px color-mix(in srgb, var(--acc-glow) 24%, transparent);
+  transition: color 700ms ease, text-shadow 700ms ease
+}
+
+.artist-void-note-hint {
+  font: 300 13px/1.4 var(--font-display);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--moon-bright) 58%, transparent);
+}
+
+.queue-void-note {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 360ms var(--ease-drift);
+}
+
+.queue-void-note.on {
+  opacity: 1;
+}
+
+.queue-void-note-main {
+  font: 300 30px/1.2 var(--font-display);
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--acc-a) 60%, var(--moon-bright));
+  text-shadow: 0 0 26px color-mix(in srgb, var(--acc-glow) 24%, transparent);
+  transition: color 700ms ease, text-shadow 700ms ease
+}
+
+#queue-river .rv2-cap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--acc-a) 70%, var(--moon-bright));
+  background: color-mix(in srgb, var(--void-0) 58%, transparent);
+  border-radius: inherit;
+  z-index: 3;
+  transition: opacity 180ms ease, color 700ms ease
+}
+
+#queue-river .rv2-cap.cap-accent {
+  color: color-mix(in srgb, var(--acc-a) 82%, var(--moon-bright));
+  transition: opacity 180ms ease, color 700ms ease
+}
+
+#queue-river .rv2-card.rv2-ghost .rv2-cap {
+  display: none;
+}

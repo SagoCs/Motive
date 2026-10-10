@@ -1,0 +1,516 @@
+#settings-world {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--void-0);
+  opacity: 0;
+  transition: opacity 800ms var(--ease-drift);
+}
+
+#settings-world.on {
+  display: flex;
+  opacity: 1;
+}
+
+#settings-world.closing {
+  opacity: 0;
+  transition: opacity 300ms var(--ease-drift);
+  pointer-events: none;
+}
+
+#settings-world-title {
+  position: absolute;
+  left: 50%;
+  top: 91px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 200ms var(--ease-drift);
+  z-index: 4;
+}
+
+#settings-world-title.on {
+  opacity: 1;
+  transition: opacity 800ms var(--ease-drift);
+}
+
+#settings-world-title .world-title-name {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(12px, 0.83vw, 16px);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--moon-bright);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--acc-glow) 55%, transparent);
+  white-space: nowrap;
+  transition: text-shadow 700ms ease
+}
+
+#settings-shelf {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 420ms var(--ease-drift),
+    visibility 0s linear 420ms;
+}
+
+#settings-shelf.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 420ms var(--ease-drift);
+}
+
+#settings-world.layer-open #settings-shelf.on {
+  opacity: 0;
+  transition: opacity 500ms var(--ease-drift);
+}
+
+#settings-shelf .shelf-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--moon-bright);
+}
+
+#settings-shelf .shelf-icon svg {
+  width: 42%;
+  height: 42%;
+}
+
+#settings-shelf .shelf-face {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--acc-grad-a) 14%, var(--void-2)),
+    color-mix(in srgb, var(--acc-grad-a) 8%, var(--void-1))
+  );
+  transition: --acc-grad-a 700ms ease;
+}
+
+#settings-shelf .shelf-bloom {
+  box-shadow:
+    0 0 0 1px var(--acc-b),
+    0 0 34px var(--acc-b);
+  transition: box-shadow 700ms ease
+}
+
+#settings-shelf .shelf-name {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+
+#settings-forgotten-shelf {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 420ms var(--ease-drift),
+    visibility 0s linear 420ms;
+}
+
+#settings-forgotten-shelf.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 420ms var(--ease-drift);
+}
+
+#settings-forgotten-shelf.pre {
+  opacity: 0.001;
+  pointer-events: none;
+}
+
+#settings-forgotten-shelf.pre .shelf-card,
+#settings-forgotten-shelf.pre .shelf-void {
+  pointer-events: none;
+}
+
+#settings-forgotten-shelf .shelf-face {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--acc-grad-a) 14%, var(--void-2)),
+    color-mix(in srgb, var(--acc-grad-a) 8%, var(--void-1))
+  );
+  transition: --acc-grad-a 700ms ease;
+}
+
+#settings-forgotten-shelf .shelf-bloom {
+  box-shadow:
+    0 0 0 1px var(--acc-b),
+    0 0 34px var(--acc-b);
+  transition: box-shadow 700ms ease
+}
+
+#settings-forgotten-shelf .shelf-name {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+
+#settings-river {
+  z-index: 2;
+  transition: opacity 360ms var(--ease-drift);
+}
+
+#settings-river.pre {
+  opacity: 0.001;
+  pointer-events: none;
+}
+
+#settings-river.pre .rv2-card,
+#settings-river.pre .rv2-void {
+  pointer-events: none;
+}
+
+#settings-river .rv2-card {
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--acc-grad-a) 14%, var(--void-2)),
+    color-mix(in srgb, var(--acc-grad-a) 8%, var(--void-1))
+  );
+  transition: --acc-grad-a 700ms ease, border-color 700ms ease, box-shadow 700ms ease;
+}
+
+#settings-river .rv2-card.focused {
+  border-color: var(--acc-a);
+  box-shadow:
+    0 0 0 1px var(--acc-a),
+    0 0 24px color-mix(in srgb, var(--acc-glow) 55%, transparent),
+    inset 0 0 24px color-mix(in srgb, var(--acc-glow) 22%, transparent);
+}
+
+#settings-river .rv2-cap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--acc-a) 70%, var(--moon-bright));
+  background: color-mix(in srgb, var(--void-0) 58%, transparent);
+  border-radius: inherit;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-drift), color 700ms ease;
+}
+
+/* HOVER IS INERT in the option panes (owner ruling 2026-10-08): resting on a
+   card reveals nothing — every reveal is a deliberate click or Enter. The
+   open state (open-opts) is the only door: a choice raises its options, a
+   toggle raises its On/Off word, which is itself the switch. */
+
+#settings-river .rv2-card.open-opts .rv2-cap {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#settings-river .rv2-text {
+  transition: opacity 200ms var(--ease-drift);
+}
+
+#settings-river .rv2-card.open-opts .rv2-text {
+  opacity: 0;
+}
+
+#settings-river .rv2-card.rv2-ghost .rv2-cap {
+  display: none;
+}
+
+#settings-river .sw-desc {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--moon-bright) 62%, transparent);
+  white-space: normal;
+}
+
+#settings-river .sw-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--void-0) 58%, transparent);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-drift);
+}
+
+#settings-river .rv2-card.open-opts .sw-veil {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#settings-river .sw-opts {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+  width: 100%;
+  padding: 0 8px;
+}
+
+#settings-river .sw-sample {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-weight: 300;
+  color: var(--moon-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: font-size 240ms var(--ease-drift);
+}
+
+.sw-opt {
+  appearance: none;
+  border: none;
+  background: none;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  color: var(--moon-bright);
+  padding: 12px 18px;
+  cursor: pointer;
+  position: relative;
+}
+
+.sw-opt:hover,
+.sw-opt.focused {
+  text-shadow:
+    0 0 12px color-mix(in srgb, var(--moon-bright) 80%, transparent),
+    0 0 26px color-mix(in srgb, var(--moon-bright) 45%, transparent);
+}
+
+.sw-opt.committed {
+  color: var(--acc-a);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--acc-glow) 65%, transparent);
+  transition: color 700ms ease, text-shadow 700ms ease
+}
+
+body.settings-open #topbar,
+body.settings-open #bottom-bar {
+  z-index: 46;
+}
+
+body.settings-open #summon-veil {
+  z-index: 46;
+}
+
+body.settings-open #search-oracle {
+  z-index: 47;
+}
+
+#settings-libraries-river {
+  /* above the forgotten shelf (z 2): the per-artist world rises over the
+     shelf's held square, and its cards must stay clickable */
+  z-index: 3;
+  transition: opacity 360ms var(--ease-drift);
+}
+
+#settings-libraries-river.pre {
+  opacity: 0.001;
+  pointer-events: none;
+}
+
+#settings-libraries-river.pre .rv2-card,
+#settings-libraries-river.pre .rv2-void {
+  pointer-events: none;
+}
+
+#settings-libraries-river .rv2-card {
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--acc-grad-a) 14%, var(--void-2)),
+    color-mix(in srgb, var(--acc-grad-a) 8%, var(--void-1))
+  );
+  transition: --acc-grad-a 700ms ease;
+}
+
+#settings-libraries-river .rv2-card[data-id='libraries:add'],
+#settings-libraries-river .rv2-card[data-id='libraries:forgotten'] {
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--acc-grad-b) 16%, var(--void-2)),
+    color-mix(in srgb, var(--acc-grad-b) 9%, var(--void-1))
+  );
+  transition: --acc-grad-b 700ms ease;
+}
+
+#settings-libraries-river .rv2-meta::before {
+  content: ' . ';
+}
+
+#settings-libraries-river .rv2-cap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--void-0) 58%, transparent);
+  border-radius: inherit;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-drift);
+}
+
+#settings-libraries-river .rv2-card:hover .rv2-cap {
+  opacity: 1;
+}
+
+#settings-libraries-river .rv2-text {
+  transition: opacity 200ms var(--ease-drift);
+}
+
+#settings-libraries-river .rv2-card:hover .rv2-text {
+  opacity: 0;
+}
+
+.rv2-cap-word {
+  appearance: none;
+  border: none;
+  background: none;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--acc-a) 70%, var(--moon-bright));
+  padding: 10px 26px;
+  cursor: pointer;
+  pointer-events: none;
+  transition: color 700ms ease
+}
+
+#settings-libraries-river .rv2-card:hover .rv2-cap-word {
+  pointer-events: auto;
+}
+
+.rv2-cap-word.armed {
+  color: #ff7a70;
+  text-shadow: 0 0 16px rgba(255, 96, 84, 0.45);
+}
+
+#settings-libraries-river .rv2-card.shake {
+  animation: sw-shake 440ms ease;
+}
+
+@keyframes sw-shake {
+  20% { translate: -8px 0; }
+  40% { translate: 7px 0; }
+  60% { translate: -5px 0; }
+  80% { translate: 3px 0; }
+}
+
+#settings-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: color-mix(in srgb, var(--void-0) 72%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 500ms var(--ease-drift),
+    visibility 0s linear 500ms;
+}
+
+#settings-loading.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 500ms var(--ease-drift);
+}
+
+#settings-loading .loading-name {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--moon-bright);
+  text-shadow: 0 0 22px color-mix(in srgb, var(--acc-glow) 55%, transparent);
+  transition: text-shadow 700ms ease
+}
+
+#settings-loading .loading-sub {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--moon-bright) 62%, transparent);
+}
+
+#settings-world-title .world-title-sub {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--moon-bright) 62%, transparent);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 240ms var(--ease-drift);
+}
+
+#settings-world-title .world-title-sub.on {
+  opacity: 1;
+}
+
+.libraries-forgotten-note {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 360ms var(--ease-drift);
+}
+
+.libraries-forgotten-note.on {
+  opacity: 1;
+}
+
+.libraries-forgotten-note-main {
+  font: 300 30px/1.2 var(--font-display);
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--acc-a) 60%, var(--moon-bright));
+  text-shadow: 0 0 26px color-mix(in srgb, var(--acc-glow) 24%, transparent);
+  transition: color 700ms ease, text-shadow 700ms ease
+}
+
+.libraries-forgotten-note-hint {
+  font: 300 13px/1.4 var(--font-display);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--moon-bright) 58%, transparent);
+}

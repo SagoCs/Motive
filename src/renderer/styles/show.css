@@ -1,0 +1,412 @@
+#show-room {
+  position: absolute;
+  inset: 0;
+  transition: opacity 420ms var(--ease-drift);
+}
+
+#show-room.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#show-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.show-backdrop {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 250ms var(--ease-drift);
+}
+
+.show-backdrop.in {
+  opacity: 1;
+}
+
+.show-backdrop.out {
+  opacity: 0;
+}
+
+#show-shelf {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 420ms var(--ease-drift),
+    visibility 0s linear 420ms;
+}
+
+#show-shelf.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 420ms var(--ease-drift);
+}
+
+#show-shelf .shelf-void,
+#show-shelf .shelf-face {
+  pointer-events: none;
+}
+
+#show-river {
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 420ms var(--ease-drift);
+}
+
+#show-river .song-menu,
+#show-river .song-menu * {
+  pointer-events: none;
+}
+
+#show-river .rv2-card:not(.committed)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--void-0) 62%, transparent);
+  opacity: 0;
+  transition: opacity 420ms var(--ease-drift);
+  pointer-events: none;
+}
+
+#show-river.spotlit .rv2-card:not(.committed)::after {
+  opacity: 1;
+}
+
+body.show-up #search-oracle {
+  z-index: 66;
+}
+
+body.show-up #search-oracle,
+body.show-up #search-oracle * {
+  pointer-events: none;
+}
+
+body.show-up #summon-veil {
+  display: none;
+}
+
+#search-oracle .oracle-row.picked {
+  animation: show-row-pick 550ms var(--ease-drift);
+}
+
+@keyframes show-row-pick {
+  0% {
+    box-shadow:
+      0 0 0 1px var(--acc-a),
+      0 0 22px color-mix(in srgb, var(--acc-glow) 65%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 1px transparent,
+      0 0 22px transparent;
+  }
+}
+
+.show-caption-row.high {
+  top: 64px;
+  bottom: auto;
+}
+
+.show-caption-row.high .show-caption {
+  color: var(--moon-bright);
+}
+
+.show-caption-row.gone {
+  opacity: 0;
+}
+
+/* the close: everything fades, and the ending rises centered — large letters,
+   the settings line beneath, the hint beneath that (moonlight voice) */
+#show-goodbye {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 480ms var(--ease-drift);
+}
+
+#show-goodbye.on {
+  opacity: 1;
+}
+
+#show-goodbye.fade {
+  opacity: 0;
+}
+
+.show-goodbye-head {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(20px, 1.8vw, 32px);
+  letter-spacing: 0.22em;
+  color: var(--moon-bright);
+  text-shadow: 0 0 30px color-mix(in srgb, var(--moon-bright) 22%, transparent);
+  white-space: nowrap;
+}
+
+.show-goodbye-line {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(12px, 0.83vw, 16px);
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--moon-bright) 72%, transparent);
+  white-space: nowrap;
+}
+
+.show-goodbye-hint {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(10px, 0.66vw, 13px);
+  letter-spacing: 0.2em;
+  color: color-mix(in srgb, var(--moon-bright) 45%, transparent);
+  white-space: nowrap;
+  margin-top: 6px;
+}
+
+/* the close's gear: a STEADY glow for the whole ending — the welcome glow's
+   rounded, padded shape, stable instead of pulsing (owner: the bare ring read
+   small and square) */
+#btn-settings.tour-gear-steady::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 8px;
+  border: 1.5px solid var(--acc-a);
+  box-shadow:
+    0 0 20px color-mix(in srgb, var(--acc-glow) 70%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--acc-glow) 35%, transparent);
+  pointer-events: none;
+  transition: border-color 700ms ease, box-shadow 700ms ease;
+}
+
+/* the first tour's brand card: the spark-orbit mark + WELCOME TO MOTIVE, risen
+   on the dark after the close's SPACE, handed to the landing on its fade */
+#show-welcome {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+  opacity: 0;
+  transition: opacity 480ms var(--ease-drift);
+}
+
+#show-welcome.on {
+  opacity: 1;
+}
+
+.show-welcome-mark svg {
+  width: 120px;
+  height: auto;
+  color: var(--moon-bright);
+  filter: drop-shadow(0 0 26px color-mix(in srgb, var(--acc-glow) 40%, transparent));
+  transition: filter 700ms ease;
+}
+
+.show-welcome-word {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 14px;
+  letter-spacing: 0.3em;
+  color: var(--moon-bright);
+  text-shadow: 0 0 30px color-mix(in srgb, var(--acc-glow) 35%, transparent);
+  white-space: nowrap;
+  transition: text-shadow 700ms ease;
+}
+
+#np-open {
+  position: relative;
+}
+
+#show-ripple {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  border: 2.5px solid var(--moon-bright);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--moon-bright) 65%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--moon-bright) 40%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#show-ripple.go {
+  animation: show-ripple 700ms var(--ease-drift);
+}
+
+@keyframes show-ripple {
+  0% { opacity: 1; transform: scale(0.5); }
+  100% { opacity: 0; transform: scale(4); }
+}
+
+.show-caption-row {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: min(74vw, 880px);
+  transition: opacity 300ms var(--ease-drift);
+}
+
+.show-caption {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(12px, 0.83vw, 16px);
+  letter-spacing: 0.12em;
+  line-height: 2;
+  /* the tour's voice is pinned to moonlight — it never tints with a playing
+     song's palette, wherever the tour runs (owner ruling 2026-10-08) */
+  color: var(--moon-bright);
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--void-0) 100%, transparent),
+    0 0 8px color-mix(in srgb, var(--void-0) 90%, transparent),
+    0 0 16px color-mix(in srgb, var(--void-0) 80%, transparent),
+    0 0 28px color-mix(in srgb, var(--void-0) 70%, transparent);
+  text-align: center;
+  transition: opacity 150ms var(--ease-drift);
+}
+
+.show-caption.fade {
+  opacity: 0;
+}
+
+.show-hint {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(10px, 0.66vw, 13px);
+  letter-spacing: 0.2em;
+  color: color-mix(in srgb, var(--moon-bright) 45%, transparent);
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--void-0) 100%, transparent),
+    0 0 8px color-mix(in srgb, var(--void-0) 88%, transparent),
+    0 0 16px color-mix(in srgb, var(--void-0) 75%, transparent);
+  transition: opacity 250ms var(--ease-drift);
+}
+
+.show-hint.fade {
+  opacity: 0;
+}
+
+body.show-up #topbar {
+  /* the bezel is always there: the topbar rises above the tour's veil */
+  z-index: 70;
+  pointer-events: none;
+}
+
+body.show-up #topbar .window-controls {
+  pointer-events: auto;
+}
+
+body.show-up #bottom-bar {
+  z-index: 62;
+  pointer-events: none;
+}
+
+/* the drawn arrow and the real cursor COEXIST (owner ruling 2026-10-08): the
+   hand keeps its pointer for the whole scene; the arrow is the tour's actor
+   beside it — no hiding, no lantern stand-down */
+
+#tour-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.tour-cursor-body {
+  transition: filter 700ms ease;
+  filter:
+    drop-shadow(0 2px 5px rgba(5, 8, 16, 0.55))
+    drop-shadow(0 0 9px color-mix(in srgb, var(--acc-glow) 30%, transparent));
+}
+
+.tour-cursor-body.press {
+  transform: scale(0.85);
+  transform-origin: 2px 2px;
+}
+
+.tour-cursor-body svg {
+  display: block;
+  width: 21px;
+  height: auto;
+}
+
+/* the action label: bare text beside the arrow — no chip, no box (owner
+   ruling 2026-10-08); it names only the moves nobody would guess */
+.tour-label {
+  position: absolute;
+  left: 20px;
+  top: -12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--moon-bright);
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--void-0) 100%, transparent),
+    0 0 8px color-mix(in srgb, var(--void-0) 90%, transparent),
+    0 0 14px color-mix(in srgb, var(--void-0) 80%, transparent);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 180ms var(--ease-drift);
+  pointer-events: none;
+}
+
+.tour-label.on {
+  opacity: 1;
+}
+
+.tour-cursor-body svg path {
+  fill: #f2f4fa;
+  stroke: rgba(8, 10, 18, 0.85);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+#tour-cursor.gone .tour-cursor-body {
+  opacity: 0;
+  transform: scale(0.7);
+  transform-origin: 2px 2px;
+  transition:
+    opacity 480ms var(--ease-drift),
+    transform 480ms var(--ease-drift);
+}
+
+.tour-cursor-body.flick {
+  animation: tour-nudge 520ms var(--ease-drift);
+}
+
+@keyframes tour-nudge {
+  0%, 100% { translate: 0 0; }
+  30% { translate: 0 3px; }
+  55% { translate: 0 -1px; }
+  80% { translate: 0 3px; }
+}
