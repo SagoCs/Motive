@@ -3,13 +3,38 @@
   "productName": "Motive",
   "version": "1.0.0",
   "description": "A celestial atlas for your music.",
+  "author": "SagoCs",
   "private": true,
   "main": "dist/main.js",
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "npm run build && electron .",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "dist": "npm run build && electron-builder --win"
+  },
+  "build": {
+    "appId": "com.motive.app",
+    "productName": "Motive",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "dist/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "artifactName": "Motive-Setup-1.0.0.exe"
+    }
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.0.0",
@@ -19,6 +44,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "electron": "^38.0.0",
+    "electron-builder": "^26.15.3",
     "esbuild": "^0.25.0",
     "typescript": "^5.6.0"
   }
