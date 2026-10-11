@@ -114,7 +114,15 @@ const letterOf = (name: string): string => {
 
 const letterBucket = (name: string): number => (letterOf(name) === '#' ? 1 : 0);
 
-const awakeLetters = (): Set<string> => new Set(realEntries().map((e) => letterOf(e.name)));
+const awakeLetters = (): Set<string> => {
+  const awake = new Set(realEntries().map((e) => letterOf(e.name)));
+  // the A key counts All Artists as its own (owner ruling 2026-10-10): the
+  // door to everything lives at the beginning of the alphabet, so A never
+  // sleeps on the artists lens while music exists
+  const allEntry = currentEntries().find((e) => e.id === SHELF_ALL_ID);
+  if (allEntry !== undefined) awake.add(letterOf(allEntry.name));
+  return awake;
+};
 
 const realEntries = (): ShelfEntry[] =>
   currentEntries().filter((e) => e.id !== PLUS_ID && e.id !== SHELF_ALL_ID);
@@ -262,7 +270,7 @@ const applyEntries = (forcedTarget?: number): void => {
   let target = forcedTarget ?? focusIndex();
   if (litLetters.size > 0) {
     const litIdx = entries.findIndex(
-      (e) => e.id !== PLUS_ID && e.id !== SHELF_ALL_ID && litLetters.has(letterOf(e.name)),
+      (e) => e.id !== PLUS_ID && litLetters.has(letterOf(e.name)),
     );
     if (litIdx >= 0) target = litIdx;
   }
@@ -406,7 +414,7 @@ const syncLit = (): void => {
   }
   shelf.setLitIds(
     currentEntries()
-      .filter((e) => e.id !== PLUS_ID && e.id !== SHELF_ALL_ID && litLetters.has(letterOf(e.name)))
+      .filter((e) => e.id !== PLUS_ID && litLetters.has(letterOf(e.name)))
       .map((e) => e.id),
   );
 };

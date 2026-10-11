@@ -3,6 +3,7 @@ import { createLyrics } from './lyrics';
 import { mediaUrl, player } from '../core/player';
 import { appBus } from '../core/appBus';
 import { libraryStore } from '../core/libraryStore';
+import { fold } from '../core/fold';
 import { fuzzyScore, nameMatchScore } from '../core/fuzzy';
 import {
   buildSearchIndexes,
@@ -13,7 +14,7 @@ import {
 } from '../core/searchIndex';
 import { deriveRowWash } from '../core/palette';
 import { isOverlayOpen, toggleNowPlaying } from './overlay';
-import { ICON_NOTE } from './icons';
+import { ICON_ALL_ARTISTS, ICON_NOTE } from './icons';
 import { attachHoverLabel } from './hoverLabels';
 import { uiTheme } from '../core/uiTheme';
 import { preview } from '../core/preview';
@@ -608,6 +609,19 @@ function searchPlaylists(query: string): PlaylistSearchHit[] {
 const SUMMON_KIND_CAP = 5;
 const SUMMON_FIELD_WEIGHT = 0.45;
 
+// All Artists as a summon destination (owner ruling 2026-10-10): the door to
+// the whole library competes by name like any artist — never pinned, sorted
+// under A, and only offered when the library has music.
+const ALL_ARTISTS_ENTRY: ArtistEntry = {
+  key: 'motive:all-artists',
+  name: 'All artists',
+  albums: [],
+  trackCount: 0,
+  totalDuration: 0,
+  artFile: null,
+  hay: fold('all artists'),
+};
+
 function summonScore(query: string, name: string, fieldHay: string | null): number | null {
   const nameScore = nameMatchScore(query, name);
   const fieldScore = fieldHay !== null ? fuzzyScore(query, fieldHay) : null;
@@ -641,6 +655,10 @@ function summonHits(query: string): Array<{ label: string; hits: SummonHit[] }> 
     const field = artist.albums.map((a) => a.name).join(' ');
     const score = summonScore(query, artist.name, field);
     if (score !== null) artists.push({ kind: 'artist', score, artist });
+  }
+  if (idx.songs.length > 0) {
+    const score = summonScore(query, ALL_ARTISTS_ENTRY.name, 'all artists');
+    if (score !== null) artists.push({ kind: 'artist', score, artist: ALL_ARTISTS_ENTRY });
   }
   for (const album of idx.albums) {
     const field = `${album.artist} ${album.credit ?? ''} ${album.tracks.map((t) => t.title).join(' ')}`;
@@ -843,7 +861,13 @@ function oracleAlbumRow(album: AlbumEntry): HTMLElement {
 function oracleArtistRow(artist: ArtistEntry): HTMLElement {
   const row = el('div', 'oracle-row kind-artist');
   row.dataset.interactive = '1';
-  if (artist.artFile !== null) {
+  if (artist.key === 'motive:all-artists') {
+    // the door to everything wears its square's glyph, dyed by the playing
+    // song's --all-icon like the shelf square
+    const glyph = el('span', 'all-door');
+    glyph.innerHTML = ICON_ALL_ARTISTS;
+    row.append(glyph);
+  } else if (artist.artFile !== null) {
     const src = artist.artFile.startsWith('data:') ? artist.artFile : mediaUrl(artist.artFile);
     row.style.backgroundImage = `url("${src}")`;
   }
@@ -852,9 +876,11 @@ function oracleArtistRow(artist: ArtistEntry): HTMLElement {
   const title = el('div', 'song-title');
   title.textContent = artist.name;
   const sub = el('div', 'mono dim song-sub');
-  sub.textContent = `${artist.albums.length} album${
-    artist.albums.length === 1 ? '' : 's'
-  } · ${artist.trackCount} tracks`;
+  sub.textContent = artist.key === 'motive:all-artists'
+    ? 'The whole library'
+    : `${artist.albums.length} album${
+        artist.albums.length === 1 ? '' : 's'
+      } · ${artist.trackCount} tracks`;
   meta.append(title, sub);
 
   row.append(meta);

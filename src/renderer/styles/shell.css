@@ -1526,6 +1526,24 @@ body:has(#veil.ask) #shelf {
   background-position: 50% 50%;
 }
 
+/* the All Artists summon row: the door's glyph, dyed like its square */
+.oracle-row .all-door {
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  color: var(--all-icon);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.oracle-row .all-door svg {
+  width: 100%;
+  height: 100%;
+}
+
 .oracle-row.kind-album::before,
 .oracle-row.kind-artist::before,
 .oracle-row.kind-playlist::before {
