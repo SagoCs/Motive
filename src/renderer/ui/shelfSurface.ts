@@ -46,6 +46,11 @@ let artistEntries: ShelfEntry[] = [];
 let artistTones = new Map<string, FaceTone>();
 let playlistEntries: ShelfEntry[] = [];
 let playlistTones = new Map<string, FaceTone>();
+// The world you're in is the color you're in (owner law 2026-10-10): an open
+// artist/playlist world pushes its own tone; closing releases the app to the
+// playing base, and the world's own square rests there until re-chosen.
+let worldTone: FaceTone | null = null;
+let toneAtBaseId: string | null = null;
 let litLetters = new Set<string>();
 let rulerKeys = new Map<string, HTMLButtonElement>();
 let filing = false;
@@ -297,6 +302,10 @@ const settleBoot = (): void => {
 
 const pushTone = (): void => {
   if (selectedId === null) return;
+  if (toneAtBaseId !== null) {
+    if (selectedId === toneAtBaseId) return;
+    toneAtBaseId = null;
+  }
   const tone = currentTones().get(selectedId);
   if (tone === undefined) return;
   if (tone.palette === null) {
@@ -304,6 +313,12 @@ const pushTone = (): void => {
     return;
   }
   uiTheme.pushSelection(tone.palette, tone.weights);
+};
+
+const applyWorldTone = (): void => {
+  if (worldTone !== null && worldTone.palette !== null) {
+    uiTheme.pushSelection(worldTone.palette, worldTone.weights);
+  }
 };
 
 const syncAllIconTone = (): void => {
@@ -327,6 +342,14 @@ const syncSelectionBloom = (): void => {
 const highlight = (index: number): void => {
   const entry = currentEntries()[index];
   if (entry === undefined) {
+    selectedId = null;
+    shelf?.setSelected(null);
+    uiTheme.popSelection();
+    return;
+  }
+  // The action squares never wear the selection glow (owner law 2026-10-10);
+  // filing keeps its focus glow — a different job.
+  if (!filing && (entry.id === PLUS_ID || entry.id === ADD_MUSIC_ID)) {
     selectedId = null;
     shelf?.setSelected(null);
     uiTheme.popSelection();
@@ -1043,6 +1066,7 @@ export const shelfSurface = {
   },
   step(dir: 1 | -1, repeat = false): void {
     if (!active) return;
+    toneAtBaseId = null; // arrows are explicit choices: the tint returns
     if (sceneOpen) {
       sceneArrow(dir, repeat);
       return;
@@ -1068,6 +1092,7 @@ export const shelfSurface = {
   summonEnter(name: string, focus?: { dimToAlbum?: string; focusTrackId?: string }): boolean {
     if (filing) endFiling(true);
     closeManagement(false);
+    toneAtBaseId = null; // a summon is an explicit choice: the tint returns
     if (artistRiverSurface.isOpen()) {
       enteredRiver = null;
       artistRiverSurface.close();
@@ -1120,6 +1145,7 @@ export const shelfSurface = {
   summonEnterPlaylist(id: string): boolean {
     if (filing) endFiling(true);
     closeManagement(false);
+    toneAtBaseId = null;
     if (artistRiverSurface.isOpen()) {
       enteredRiver = null;
       artistRiverSurface.close();
@@ -1170,6 +1196,7 @@ export const shelfSurface = {
   },
   activateCenter(): void {
     if (!active) return;
+    toneAtBaseId = null;
     if (sceneOpen) {
       sceneEnter();
       return;
@@ -1479,6 +1506,7 @@ export function initShelfSurface(): void {
   });
   shelf.onEntryTap((id) => {
     if (!active) return;
+    toneAtBaseId = null; // a click is an explicit choice: the tint returns
     const idx = currentEntries().findIndex((e) => e.id === id);
     if (idx < 0) return;
     const entry = currentEntries()[idx];
@@ -1519,6 +1547,7 @@ export function initShelfSurface(): void {
       gestMark('i');
       return;
     }
+    toneAtBaseId = null; // a void tap is an explicit choice: the tint returns
     if (taps < 2) {
       pendingGesture = null;
       return;
@@ -1556,6 +1585,11 @@ export function initShelfSurface(): void {
       const land = pendingCreateLand;
       pendingCreateLand = null;
       window.setTimeout(() => {
+        // The landing laws (owner 2026-10-10): the glow is born in this exact
+        // tick — the card's dissolve fade starts first, so the card is still
+        // transparent when highlight applies, and the bloom (a child of the
+        // card) fades in AS the card: same rate, time, and place. No glow
+        // exists anywhere before this tick.
         setCardHidden(land.plId, false);
         setCardDissolved(land.plId, false);
         highlight(land.idx);
@@ -1759,21 +1793,28 @@ export function initShelfSurface(): void {
     }
   });
 
-  appBus.on('artist-river-opened', () => {
+  appBus.on('artist-river-opened', ({ artist }) => {
     if (filing) endFiling(true);
     artistRiverOpen = true;
     applyVisibility();
+    // the world you're in is the color you're in (owner law 2026-10-10)
+    worldTone = artistTones.get(`artist:${artist}`) ?? null;
+    applyWorldTone();
   });
 
-  appBus.on('playlist-river-opened', () => {
+  appBus.on('playlist-river-opened', ({ playlistId }) => {
     if (filing) endFiling(true);
     playlistRiverOpen = true;
     applyVisibility();
+    worldTone = playlistTones.get(`playlist:${playlistId}`) ?? null;
+    applyWorldTone();
   });
 
   appBus.on('queue-river-opened', () => {
     if (sceneOpen) closeManagement(false);
     if (filing) endFiling(true);
+    // the queue keeps the playing tone (owner color law 2026-10-10)
+    uiTheme.popSelection();
   });
 
   appBus.on('summon-opened', () => {
@@ -1787,7 +1828,10 @@ export function initShelfSurface(): void {
 
   appBus.on('artist-river-closed', ({ artist }) => {
     artistRiverOpen = false;
+    worldTone = null;
+    toneAtBaseId = selectedId; // the world's square rests at base after close
     applyVisibility();
+    uiTheme.popSelection(); // release the world's tone to the playing base
     shelfRoot?.classList.remove('instruments-off');
     if (enteredRiver === 'artists') {
       enteredRiver = null;
@@ -1804,7 +1848,10 @@ export function initShelfSurface(): void {
 
   appBus.on('playlist-river-closed', ({ playlistId }) => {
     playlistRiverOpen = false;
+    worldTone = null;
+    toneAtBaseId = selectedId;
     applyVisibility();
+    uiTheme.popSelection();
     shelfRoot?.classList.remove('instruments-off');
     if (enteredRiver === 'playlists') {
       enteredRiver = null;
@@ -1823,11 +1870,15 @@ export function initShelfSurface(): void {
     if (filing) endFiling(true);
     allRiverOpen = true;
     applyVisibility();
+    worldTone = null; // All Artists stays neutral, following the playing song
   });
 
   appBus.on('all-river-closed', () => {
     allRiverOpen = false;
+    worldTone = null;
+    toneAtBaseId = selectedId;
     applyVisibility();
+    uiTheme.popSelection();
     shelfRoot?.classList.remove('instruments-off');
     if (enteredRiver === 'all') {
       enteredRiver = null;
