@@ -7,7 +7,11 @@
 
 <!-- The motion hero lands here: an autoplaying GIF of the living library. -->
 
-MOTIVE is a local music player built around clean visuals and ease of use. No more confusing interfaces and complex setup. With its simplicity and cosmic-inspired UI, your local music library has never been so effortless to explore. MOTIVE simply works.
+MOTIVE is a local music player designed to make your library effortless to explore.
+
+Just add your music. MOTIVE will manage your songs and find synced lyrics automatically. Browse your collection through a cosmic interface with simple gestures. Or type to SUMMON any song, artist or album.
+
+Simple to learn. Powerful to explore.
 
 <p align="center">
   <picture>
@@ -16,15 +20,15 @@ MOTIVE is a local music player built around clean visuals and ease of use. No mo
   </picture>
 </p>
 
-**Automatic Lyrics Fetching.** MOTIVE finds synced lyrics for your music. Works across 10+ languages.
-
-![Motive in fullscreen: album art on the left, the current lyric line lit on the right](assets/lyrics.png)
-
-**Effortless library management.** Choose a folder. Drag in your music. Done.
+**A cleaner way to listen.** Forget the endless rows and cluttered interfaces. MOTIVE gives your library a minimalist, space-inspired interface.
 
 ![The Motive shelf: artist squares glowing, the app tinted by the playing song](assets/shelf.png)
 
-**Instant navigation.** Type any song, artist or album and MOTIVE automatically jumps there.
+**Lyrics without the hassle.** MOTIVE automatically finds synced lyrics for your music through [LRCLIB](https://lrclib.net). Supports 10+ languages.
+
+![Motive in fullscreen: album art on the left, the current lyric line lit on the right](assets/lyrics.png)
+
+**Stay in the flow.** Your entire library is just a SUMMON away. Jump around freely without missing a beat.
 
 ![The Motive summon bar mid-search, with artist and song results ranked below](assets/summon.png)
 
