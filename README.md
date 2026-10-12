@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/lockup-dark.png">
-    <img alt="Motive — Simple and powerful." src="assets/lockup.png" width="100%">
+    <img alt="Motive — Simple and powerful" src="assets/lockup.png" width="100%">
   </picture>
 </p>
 
