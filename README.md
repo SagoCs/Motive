@@ -41,4 +41,4 @@
 </a>
 </p>
 
-<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. MOTIVE is open source, so you can inspect the code yourself.</p>
+<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. You can always check MOTIVE's code.</p>
