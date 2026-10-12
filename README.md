@@ -1,13 +1,9 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="design/logos/spark-orbit.svg">
-    <img alt="Motive" src="design/logos/spark-orbit-dark.svg" width="140">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/lockup-dark.png">
+    <img alt="Motive — Simple and powerful." src="assets/lockup.png" width="360">
   </picture>
 </p>
-
-<h1 align="center">MOTIVE</h1>
-
-<p align="center"><strong>Simple and powerful.</strong></p>
 
 <!-- The motion hero lands here: an autoplaying GIF of the living library. -->
 
