@@ -7,11 +7,11 @@
 
 <!-- The motion hero lands here: an autoplaying GIF of the living library. -->
 
-MOTIVE is a local music player designed to make your library effortless to explore.
+<p align="center">MOTIVE is a local music player designed to make your library effortless to explore.</p>
 
-Just add your music. MOTIVE will manage your songs and find synced lyrics automatically. Browse your collection through a cosmic interface with simple gestures. Or type to SUMMON any song, artist or album.
+<p align="center">Just add your music. MOTIVE will manage your songs and find synced lyrics automatically. Browse your collection through a cosmic interface with simple gestures. Or type to SUMMON any song, artist or album.</p>
 
-Simple to learn. Powerful to explore.
+<p align="center">Simple to learn. Powerful to explore.</p>
 
 <p align="center">
   <picture>
@@ -20,17 +20,17 @@ Simple to learn. Powerful to explore.
   </picture>
 </p>
 
-**A cleaner way to listen.** Forget the endless rows and cluttered interfaces. MOTIVE gives your library a minimalist, space-inspired interface.
+<p align="center"><b>A cleaner way to listen.</b> Forget the endless rows and cluttered interfaces. MOTIVE gives your library a minimalist, space-inspired interface.</p>
 
-![The Motive shelf: artist squares glowing, the app tinted by the playing song](assets/shelf.png)
+<p align="center"><img src="assets/shelf.png" alt="The Motive shelf: artist squares glowing, the app tinted by the playing song" width="100%"></p>
 
-**Lyrics without the hassle.** MOTIVE automatically finds synced lyrics for your music through [LRCLIB](https://lrclib.net). Supports 10+ languages.
+<p align="center"><b>Lyrics without the hassle.</b> MOTIVE automatically finds synced lyrics for your music through <a href="https://lrclib.net">LRCLIB</a>. Supports 10+ languages.</p>
 
-![Motive in fullscreen: album art on the left, the current lyric line lit on the right](assets/lyrics.png)
+<p align="center"><img src="assets/lyrics.png" alt="Motive in fullscreen: album art on the left, the current lyric line lit on the right" width="100%"></p>
 
-**Stay in the flow.** Your entire library is just a SUMMON away. Jump around freely without missing a beat.
+<p align="center"><b>Stay in the flow.</b> Your entire library is just a SUMMON away. Jump around freely without missing a beat.</p>
 
-![The Motive summon bar mid-search, with artist and song results ranked below](assets/summon.png)
+<p align="center"><img src="assets/summon.png" alt="The Motive summon bar mid-search, with artist and song results ranked below" width="100%"></p>
 
 <p align="center">
 <a href="https://github.com/SagoCs/Motive/releases/latest/download/Motive-Setup-1.0.0.exe">
