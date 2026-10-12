@@ -29,14 +29,12 @@ MOTIVE is a local music player built around clean visuals and ease of use. No mo
 ![The Motive summon bar mid-search, with artist and song results ranked below](assets/summon.png)
 
 <p align="center">
+<a href="https://github.com/SagoCs/Motive/releases/latest/download/Motive-Setup-1.0.0.exe">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/download-dark.png">
-    <img alt="Download" src="assets/download.png" width="100%">
+    <img alt="Download Motive for Windows" src="assets/download.png" width="100%">
   </picture>
-</p>
-
-<p align="center">
-<a href="https://github.com/SagoCs/Motive/releases/latest/download/Motive-Setup-1.0.0.exe"><img alt="Download Motive for Windows" src="https://img.shields.io/badge/Download_for_Windows-1.0.0-0b1020?style=for-the-badge&logo=windows&logoColor=white"></a>
+</a>
 </p>
 
 <p align="center">Windows may warn you that MOTIVE is an unknown publisher. This is normal. Click <em>More Info</em> and then <em>Run anyway</em>. MOTIVE does nothing hidden. The codebase is open for you to verify.</p>
