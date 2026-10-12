@@ -41,4 +41,4 @@ Simple to learn. Powerful to explore.
 </a>
 </p>
 
-<p align="center">Windows may warn you that MOTIVE is an unknown publisher. This is normal. Click <em>More Info</em> and then <em>Run anyway</em>. MOTIVE does nothing hidden. The codebase is open for you to verify.</p>
+<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. MOTIVE is open source, so you can inspect the code yourself.</p>
