@@ -39,4 +39,4 @@
 </a>
 </p>
 
-<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. You can always check MOTIVE's code.</p>
+<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. You can always check MOTIVE's code for peace of mind.</p>
