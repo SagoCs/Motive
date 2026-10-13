@@ -1,4 +1,5 @@
 import { libraryStore } from '../core/libraryStore';
+import { buildStarfield } from './starfield';
 
 // The whole window is a drop target. Files and folders are copied into the vault
 // by the main process; the scan picks them up afterwards. The overlay is the teacher.
@@ -16,6 +17,9 @@ export function initDropTarget(): void {
   if (veil !== null) return;
   veil = document.createElement('div');
   veil.id = 'drop-veil';
+  // the drag sky: the world melts, the sky stays — held still (the hand is
+  // working) by the veil's own CSS
+  veil.append(buildStarfield({ count: 30, seed: 20261012, exclude: { x: 50, y: 50, rx: 32, ry: 40 } }));
   word = document.createElement('div');
   word.className = 'drop-word';
   word.textContent = 'Drop to add to MOTIVE';

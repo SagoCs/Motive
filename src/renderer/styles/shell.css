@@ -11,6 +11,15 @@
   -webkit-app-region: no-drag;
 }
 
+/* windowed: the WHOLE topbar is arrow ground — the native cursor renders
+   across it so it can be dragged like any titlebar, controls included. The
+   drawn lantern stays below the topbar. Maximized/fullscreen: the strip class
+   is gone and the lantern owns the whole window. */
+html.particle-cursor #topbar.window-drag,
+html.particle-cursor #topbar.window-drag * {
+  cursor: auto !important;
+}
+
 #topbar {
   position: relative;
   z-index: 29;
@@ -1189,6 +1198,76 @@ html.no-breath #overlay-sigil {
   align-items: center;
 }
 
+/* the veil's own sky: above the void's paint, below every word. The boot
+   stars are static in index.html — they exist in the first painted frame. */
+#veil > .starfield {
+  z-index: -1;
+}
+
+/* the ask's ceremony: the lines draw outward from the center, the words rise,
+   the doors follow — the standing sky breathes behind all of it */
+.welcome-title-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 2vw, 34px);
+}
+
+.veil-line {
+  position: relative;
+  flex: 0 0 clamp(70px, 7vw, 140px);
+  height: 14px;
+  opacity: 0.75;
+}
+
+.veil-line::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc-a) 45%, transparent));
+  transition: --acc-a 700ms ease;
+}
+
+.veil-line.right::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 45%, transparent), transparent);
+}
+
+#veil.ask .veil-line::after {
+  transform: scaleX(0);
+  animation: veil-line-draw 640ms var(--ease-drift) 80ms forwards;
+}
+
+#veil.ask .veil-line.left::after {
+  transform-origin: right center;
+}
+
+#veil.ask .veil-line.right::after {
+  transform-origin: left center;
+}
+
+#veil.ask .welcome-title-row {
+  animation: ask-rise 720ms var(--ease-drift) 140ms backwards;
+}
+
+#veil.ask .welcome-question {
+  animation: ask-rise 720ms var(--ease-drift) 500ms backwards;
+}
+
+#veil.ask .welcome-options {
+  animation: ask-rise 720ms var(--ease-drift) 820ms backwards;
+}
+
+@keyframes ask-rise {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes veil-line-draw {
+  to { transform: scaleX(1); }
+}
+
 body:has(#veil.ask) #topbar {
   z-index: 61;
 }
@@ -1287,6 +1366,41 @@ body:has(#veil.ask) #shelf {
   text-shadow: 0 0 14px color-mix(in srgb, var(--acc-glow) 55%, transparent);
   transform: scale(1.05);
   transition: color 0s, text-shadow 0s
+}
+
+/* the hovered door speaks the void voice: its lines fade in beside the word */
+.welcome-option-label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.welcome-option-label::before,
+.welcome-option-label::after {
+  content: '';
+  flex: 0 0 clamp(28px, 2.6vw, 52px);
+  height: 1px;
+  opacity: 0;
+  transition:
+    opacity 240ms var(--ease-drift),
+    translate 240ms var(--ease-drift),
+    --acc-a 700ms ease;
+}
+
+.welcome-option-label::before {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc-a) 55%, transparent));
+  translate: 5px 0;
+}
+
+.welcome-option-label::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 55%, transparent), transparent);
+  translate: -5px 0;
+}
+
+.welcome-option:hover .welcome-option-label::before,
+.welcome-option:hover .welcome-option-label::after {
+  opacity: 1;
+  translate: 0 0;
 }
 
 .welcome-option:hover::before {
@@ -1610,9 +1724,7 @@ body:has(#veil.ask) #shelf {
   transition: opacity 160ms ease, background-color 700ms ease;
 }
 
-.oracle-row:hover::after,
-.oracle-row.playing::after,
-.oracle-row.oracle-keyboard-selected::after {
+.oracle-row.playing::after {
   opacity: 0.9;
 }
 
@@ -2580,10 +2692,18 @@ body:has(#veil.ask) #shelf {
   transition-duration: 80ms;
 }
 
-#summon-sun {
+#summon-sun-host {
+  display: block;
   width: 44px;
   height: 44px;
   padding: 14px;
+  box-sizing: border-box;
+}
+
+#summon-sun {
+  width: 100%;
+  height: 100%;
+  padding: 0;
   box-sizing: border-box;
 }
 
@@ -2805,11 +2925,11 @@ html.no-hover-labels .hover-label {
 
 /* the bezel stars never lose their clocks (owner ruling 2026-10-08): the
    toggle fades the whole field, so the sky returns mid-twinkle — no restart,
-   no synchronized bright flash */
-#topbar .starfield {
+   no synchronized bright flash. The Stars setting governs EVERY sky. */
+.starfield {
   transition: opacity 1200ms ease;
 }
 
-html.no-bezel-stars #topbar .starfield {
+html.no-bezel-stars .starfield {
   opacity: 0;
 }

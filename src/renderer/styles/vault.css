@@ -8,14 +8,50 @@
   justify-content: center;
   gap: 10px;
   background: color-mix(in srgb, var(--void-0) 78%, transparent);
+  backdrop-filter: blur(32px);
+  -webkit-backdrop-filter: blur(32px);
   opacity: 0;
-  transition: opacity 220ms var(--ease-drift);
+  transition: opacity 200ms var(--ease-drift);
   pointer-events: none;
 }
 
 #drop-veil.hover,
 #drop-veil.copying {
   opacity: 1;
+  transition: opacity 500ms var(--ease-drift);
+}
+
+/* the drag sky: the hand is working, so the sky holds still — a frozen field,
+   tuned dim by hand (frozen stars would otherwise sit at full keyframe ink) */
+#drop-veil > .starfield {
+  z-index: -1;
+}
+
+#drop-veil .starfield i,
+#drop-veil .starfield i b {
+  animation: none;
+}
+
+#drop-veil .starfield i b {
+  opacity: 0.34;
+  /* the veil's sky obeys the color law: the playing song tints it, moonlight at rest */
+  background: color-mix(in srgb, var(--acc-a) 55%, var(--moon));
+  transition: background-color 700ms ease, --acc-a 700ms ease;
+}
+
+#drop-veil .starfield i:nth-child(even) b {
+  opacity: 0.22;
+}
+
+#drop-veil .starfield i.star b {
+  opacity: 0.5;
+  transition: --acc-a 700ms ease;
+}
+
+#drop-veil .drop-word,
+#drop-veil .drop-count {
+  position: relative;
+  z-index: 1;
 }
 
 #drop-veil .drop-word {
@@ -25,6 +61,28 @@
   letter-spacing: 0.1em;
   color: var(--acc-a);
   text-shadow: 0 0 24px color-mix(in srgb, var(--acc-glow) 40%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+/* the drop word is a void word: it wears the flanking lines in the accent's
+   single ink — song-tinted while music plays, moonlight at rest. The lines
+   fade in with the veil and the word as one breath. */
+#drop-veil .drop-word::before,
+#drop-veil .drop-word::after {
+  content: '';
+  flex: 0 0 clamp(64px, 6.5vw, 128px);
+  height: 1px;
+  transition: --acc-a 700ms ease;
+}
+
+#drop-veil .drop-word::before {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc-a) 45%, transparent));
+}
+
+#drop-veil .drop-word::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 45%, transparent), transparent);
 }
 
 #drop-veil .drop-count {

@@ -80,7 +80,7 @@ const renderFork = (): void => {
   forgetBtn.addEventListener('click', () => {
     if (track === null) return;
     const t = track;
-    renderWord('Forgotten.', 'right');
+    renderWord('Forgotten', 'right');
     afterClose = () => {
       void libraryForget(t);
     };
@@ -95,7 +95,7 @@ const renderFork = (): void => {
       deleteBtn.classList.add('sm-armed');
       return;
     }
-    renderWord('Deleted.', 'right');
+    renderWord('Deleted', 'right');
     afterClose = () => {
       void libraryDelete(t);
     };

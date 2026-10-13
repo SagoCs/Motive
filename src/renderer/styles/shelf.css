@@ -405,6 +405,7 @@
 }
 
 .shelf-prompt-echo {
+  text-transform: uppercase;
   color: color-mix(in srgb, var(--acc-a) 75%, var(--moon-bright));
   text-shadow: 0 0 18px color-mix(in srgb, var(--acc-glow) 45%, transparent);
   transition: color 700ms ease, text-shadow 700ms ease
@@ -425,6 +426,117 @@
 .shelf-prompt-input {
   opacity: 0;
   transition: opacity 300ms var(--ease-drift);
+}
+
+/* the naming prompt speaks the void voice: the stage word and the closing
+   word wear the summon's flanking lines — one ink, the accent, so they wear
+   the playing song's colors and rest at moonlight */
+.shelf-prompt-word,
+.shelf-prompt-echo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.shelf-prompt-word::before,
+.shelf-prompt-echo::before,
+.shelf-prompt-word::after,
+.shelf-prompt-echo::after {
+  content: '';
+  flex: 0 0 clamp(56px, 5.5vw, 110px);
+  height: 1px;
+  transition: --acc-a 700ms ease;
+}
+
+.shelf-prompt-word::before,
+.shelf-prompt-echo::before {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc-a) 45%, transparent));
+}
+
+.shelf-prompt-word::after,
+.shelf-prompt-echo::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 45%, transparent), transparent);
+}
+
+/* the stirred sky at the name: keystroke dust drifts up behind the words and
+   is gone in a breath */
+.prompt-dust {
+  position: absolute;
+  inset: -14px -34px;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.prompt-dust span {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--acc-a) 70%, var(--moon-bright));
+  box-shadow: 0 0 7px color-mix(in srgb, var(--acc-a) 50%, transparent);
+  opacity: 0;
+  animation: sky-dust-drift var(--dd, 2.4s) ease-out forwards;
+}
+
+/* the scattered population: the voids' dust living around the name while it
+   is being written — slow loops, then gone */
+.prompt-dust span[data-scatter] {
+  animation:
+    void-dust-life var(--d2, 6.5s) ease-in-out forwards,
+    void-dust-drift var(--dd, 9s) ease-in-out infinite alternate;
+}
+
+@keyframes void-dust-life {
+  0% { opacity: 0; }
+  14% { opacity: var(--do, 0.3); }
+  78% { opacity: var(--do, 0.3); }
+  100% { opacity: 0; }
+}
+
+/* the hidden mirror that measures the typed name so the dust can hug it */
+#shelf-prompt .prompt-dust-mirror {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: auto;
+  white-space: pre;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* the lines that ride the name: they stand just outside the text's own width
+   and glide outward with every letter */
+.prompt-text-line {
+  position: absolute;
+  width: clamp(40px, 4.5vw, 90px);
+  height: 1px;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition:
+    left 150ms var(--ease-drift),
+    right 150ms var(--ease-drift),
+    opacity 220ms var(--ease-drift),
+    --acc-a 700ms ease;
+  pointer-events: none;
+}
+
+.prompt-text-line.on {
+  opacity: 1;
+}
+
+.prompt-text-line.left {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc-a) 45%, transparent));
+}
+
+.prompt-text-line.right {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 45%, transparent), transparent);
+}
+
+@keyframes sky-dust-drift {
+  0% { opacity: 0; translate: 0 0; }
+  25% { opacity: var(--do, 0.6); }
+  100% { opacity: 0; translate: var(--dx, 6px) var(--dy, -18px); }
 }
 
 .shelf-prompt-input {
@@ -492,14 +604,19 @@
   transform: translateY(-50%);
 }
 
+/* the speech-word uniform: caps, one size, flanking lines — the same voice
+   the naming prompt speaks */
 #shelf-depart-word,
 .shelf-depart-word {
   position: fixed;
   z-index: 33;
   transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 22px;
   font-family: var(--font-display);
   font-weight: 300;
-  font-size: 15px;
+  font-size: 22px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--acc-a) 70%, var(--moon-bright));
@@ -508,6 +625,26 @@
   pointer-events: none;
   opacity: 0;
   transition: opacity 300ms var(--ease-drift), color 700ms ease;
+}
+
+#shelf-depart-word::before,
+.shelf-depart-word::before,
+#shelf-depart-word::after,
+.shelf-depart-word::after {
+  content: '';
+  flex: 0 0 clamp(56px, 5.5vw, 110px);
+  height: 1px;
+  transition: --acc-a 700ms ease;
+}
+
+#shelf-depart-word::before,
+.shelf-depart-word::before {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc-a) 45%, transparent));
+}
+
+#shelf-depart-word::after,
+.shelf-depart-word::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 45%, transparent), transparent);
 }
 
 #shelf-depart-word.on,
@@ -531,6 +668,33 @@
 
 #shelf.library-empty .shelf-guidance {
   display: flex;
+}
+
+/* the fresh-install + square is the only thing in the whole app — it wears a
+   resting glow: begin here. On the approach the glow turns white. */
+#shelf.library-empty .shelf-card[data-id="add:music"] .shelf-face {
+  box-shadow:
+    0 0 46px color-mix(in srgb, var(--acc-glow) 33%, transparent),
+    0 0 110px color-mix(in srgb, var(--acc-glow) 16%, transparent);
+  transition: box-shadow 320ms var(--ease-drift);
+}
+
+#shelf.library-empty .shelf-card[data-id="add:music"]:hover .shelf-face {
+  box-shadow:
+    0 0 54px color-mix(in srgb, var(--moon-bright) 55%, transparent),
+    0 0 130px color-mix(in srgb, var(--moon-bright) 26%, transparent);
+}
+
+/* the empty-library sky: the night before creation. It breathes (the hand is
+   at rest) and gives way when the first scan fills the shelf. */
+#shelf > .starfield.library-sky {
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-drift);
+}
+
+#shelf.library-empty > .starfield.library-sky {
+  opacity: 1;
 }
 
 .shelf-guidance-title {
@@ -605,16 +769,36 @@
   position: absolute;
   transform: translate(-50%, -50%);
   z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 22px;
   font-family: var(--font-display);
   font-weight: 300;
   font-size: clamp(16px, 1.45vw, 26px);
   letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--acc-a);
   text-shadow: 0 0 24px color-mix(in srgb, var(--acc-glow) 40%, transparent);
   white-space: nowrap;
   opacity: 0;
-  transition: opacity 420ms var(--ease-drift), color 700ms ease, text-shadow 700ms ease;
+  transition: opacity 600ms var(--ease-drift), color 700ms ease, text-shadow 700ms ease;
   pointer-events: none;
+}
+
+#shelf-vault-line::before,
+#shelf-vault-line::after {
+  content: '';
+  flex: 0 0 clamp(56px, 5.5vw, 110px);
+  height: 1px;
+  transition: --acc-a 700ms ease;
+}
+
+#shelf-vault-line::before {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc-a) 45%, transparent));
+}
+
+#shelf-vault-line::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 45%, transparent), transparent);
 }
 
 #shelf-vault-line.on {

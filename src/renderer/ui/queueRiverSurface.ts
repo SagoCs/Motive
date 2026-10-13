@@ -3,6 +3,7 @@ import { appBus } from '../core/appBus';
 import { deriveRowWash } from '../core/palette';
 import { seatBetweenInstruments, thumbOf } from '../core/dom';
 import { createRiverV2 } from './riverV2';
+import { buildVoidDust } from './starfield';
 import { openNowPlaying } from './overlay';
 import { openSongMenu } from './songMenu';
 import { attachCursorLabel } from './hoverLabels';
@@ -115,6 +116,7 @@ const ensureNote = (): HTMLDivElement => {
   main.className = 'queue-void-note-main';
   main.textContent = 'No songs in queue';
   node.append(main);
+  node.append(buildVoidDust());
   document.getElementById('queue-river')?.append(node);
   noteEl = node;
   return node;

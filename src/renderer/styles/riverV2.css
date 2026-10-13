@@ -468,6 +468,92 @@ body.song-river-active #carousel-content {
   transition: color 700ms ease, text-shadow 700ms ease
 }
 
+/* the void voice: every empty-state word wears the flanking lines — one ink,
+   the accent, so they wear the playing song's colors and rest at moonlight
+   (stars stay with the big skies; scarcity is what makes them mean something) */
+.playlist-void-note-main,
+.artist-void-note-main,
+.queue-void-note-main,
+.libraries-forgotten-note-main {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.playlist-void-note-main::before,
+.artist-void-note-main::before,
+.queue-void-note-main::before,
+.libraries-forgotten-note-main::before,
+.playlist-void-note-main::after,
+.artist-void-note-main::after,
+.queue-void-note-main::after,
+.libraries-forgotten-note-main::after {
+  content: '';
+  flex: 0 0 clamp(64px, 6.5vw, 128px);
+  height: 1px;
+  transition: --acc-a 700ms ease;
+}
+
+.playlist-void-note-main::before,
+.artist-void-note-main::before,
+.queue-void-note-main::before,
+.libraries-forgotten-note-main::before {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc-a) 45%, transparent));
+}
+
+.playlist-void-note-main::after,
+.artist-void-note-main::after,
+.queue-void-note-main::after,
+.libraries-forgotten-note-main::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc-a) 45%, transparent), transparent);
+}
+
+/* the empty places breathe: ~12 ambient motes drift in slow loops around the
+   void words — dust lives where something does not exist yet. The Stars
+   setting silences every sky, this one included. */
+.void-dust {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.void-dust span {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--acc-a) 65%, var(--moon-bright));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--acc-a) 45%, transparent);
+  opacity: 0;
+  animation:
+    void-dust-breathe var(--d2, 7s) ease-in-out infinite alternate,
+    void-dust-drift var(--dd, 9s) ease-in-out infinite alternate;
+}
+
+@keyframes void-dust-breathe {
+  from { opacity: 0; }
+  to { opacity: var(--do, 0.32); }
+}
+
+/* the finite life: fade in, hold, fade out — one breath, then gone */
+@keyframes void-dust-life {
+  0% { opacity: 0; }
+  14% { opacity: var(--do, 0.3); }
+  78% { opacity: var(--do, 0.3); }
+  100% { opacity: 0; }
+}
+
+@keyframes void-dust-drift {
+  from { translate: 0 0; }
+  to { translate: var(--dx, 8px) var(--dy, 6px); }
+}
+
+html.no-bezel-stars .void-dust {
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
 #queue-river .rv2-cap {
   position: absolute;
   inset: 0;

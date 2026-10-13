@@ -4,6 +4,7 @@ import { deriveRowWash } from '../core/palette';
 import { playlistsStore } from '../core/playlistsStore';
 import { seatBetweenInstruments, thumbOf } from '../core/dom';
 import { attachCursorLabel } from './hoverLabels';
+import { buildVoidDust } from './starfield';
 import { openSongMenu } from './songMenu';
 import { openNowPlaying } from './overlay';
 import { createRiverV2 } from './riverV2';
@@ -265,7 +266,8 @@ export function initPlaylistRiverSurface(): void {
   noteEl.className = 'playlist-void-note';
   const main = document.createElement('div');
   main.className = 'playlist-void-note-main';
-  main.textContent = 'Silence, for now.';
+  main.textContent = 'Silence, for now';
+  noteEl.append(buildVoidDust());
   noteEl.append(main);
   document.getElementById('playlist-river')?.append(noteEl);
   note = noteEl;

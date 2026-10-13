@@ -11,6 +11,7 @@ import { uiTheme } from '../core/uiTheme';
 import { deriveAccent } from '../core/palette';
 import { fileIntoPlaylist, removePlaylist, libraryForgetArtist, libraryDeleteArtist } from '../core/songActions';
 import { ICON_ALL_ARTISTS } from './icons';
+import { buildStarfield } from './starfield';
 import { createShelf } from './shelf';
 import { SHELF_PLUS_ID as PLUS_ID, SHELF_ALL_ID } from './shelf';
 import { allArtistsSurface } from './allArtistsSurface';
@@ -356,8 +357,12 @@ const highlight = (index: number): void => {
     return;
   }
   // The action squares never wear the selection glow (owner law 2026-10-10);
-  // filing keeps its focus glow — a different job.
-  if (!filing && (entry.id === PLUS_ID || entry.id === ADD_MUSIC_ID)) {
+  // filing keeps its focus glow — a different job. THE EXCEPTION (owner ruling
+  // 2026-10-12): the new:playlist square, centered and alone on a playlists
+  // lens with no playlists, glows like any regular playlist would.
+  const loneNewPlaylist =
+    entry.id === PLUS_ID && lens === 'playlists' && currentEntries().length === 1;
+  if (!filing && !loneNewPlaylist && (entry.id === PLUS_ID || entry.id === ADD_MUSIC_ID)) {
     selectedId = null;
     shelf?.setSelected(null);
     uiTheme.popSelection();
@@ -459,6 +464,7 @@ const buildLetterRuler = (root: HTMLElement): void => {
 };
 
 const setLens = (next: Lens, force = false): void => {
+  if (promptOpen) closePrompt(false); // no shelf move happens under a live naming prompt
   bootLens = null; // a manual choice supersedes the pending boot lens
   if (lens === next || shelf === null) return;
   if (!force && !filing && (artistRiverOpen || playlistRiverOpen || allRiverOpen)) return;
@@ -614,6 +620,7 @@ const setPromptStage = (next: 'virgin' | 'typing' | 'message'): void => {
   promptEl?.classList.toggle('virgin', next === 'virgin');
   promptEl?.classList.toggle('typing', next === 'typing');
   promptEl?.classList.toggle('message', next === 'message');
+  if (next === 'message') setTextLines(false); // the typed text and its lines leave together; the closing word keeps its own
 };
 
 const showSpeak = (id: string, word: string, holdMs: number): void => {
@@ -652,12 +659,136 @@ const commitFile = (entry: ShelfEntry): void => {
   });
 };
 
+// the standing population of the naming prompt: fifteen void-style motes that
+// are simply THERE while the prompt is open — unbothered by typing, gone when
+// it closes. The Stars setting silences them like every sky.
+const SCATTER_COUNT = 15;
+let scatterTimer = 0;
+
+const maintainScatter = (): void => {
+  if (promptEl === null || promptInput === null) return;
+  if (document.documentElement.classList.contains('no-bezel-stars')) return;
+  if (promptDust === null) {
+    promptDust = document.createElement('div');
+    promptDust.className = 'prompt-dust';
+    promptDust.setAttribute('aria-hidden', 'true');
+    promptEl.append(promptDust);
+  }
+  const hostR = promptDust.getBoundingClientRect();
+  const inputR = promptInput.getBoundingClientRect();
+  const textR = promptDustMirror?.getBoundingClientRect();
+  const midX = inputR.left + inputR.width / 2;
+  const textW = promptInput.value !== '' && textR ? textR.width : 0;
+  const spread = Math.max(textW / 2 + 16, 130);
+  const midY = inputR.top + inputR.height / 2 - hostR.top;
+  const missing = SCATTER_COUNT - promptDust.querySelectorAll('[data-scatter]').length;
+  for (let i = 0; i < missing; i++) {
+    const dot = document.createElement('span');
+    dot.setAttribute('data-scatter', '');
+    dot.style.left = `${Math.round(midX - spread + Math.random() * (spread * 2) - hostR.left)}px`;
+    dot.style.top = `${Math.round(midY + (Math.random() - 0.5) * 110 - hostR.top)}px`;
+    dot.style.setProperty('--dx', `${(Math.random() * 16 - 8).toFixed(1)}px`);
+    dot.style.setProperty('--dy', `${(Math.random() * 14 - 7).toFixed(1)}px`);
+    dot.style.setProperty('--dd', `${(7 + Math.random() * 6).toFixed(1)}s`);
+    dot.style.setProperty('--d2', `${(4.5 + Math.random() * 4).toFixed(1)}s`);
+    dot.style.setProperty('--do', `${(0.18 + Math.random() * 0.28).toFixed(2)}`);
+    dot.style.animationDelay = `${(-Math.random() * 3).toFixed(1)}s, ${(-Math.random() * 4).toFixed(1)}s`;
+    dot.addEventListener('animationend', (e) => {
+      if (e.animationName === 'void-dust-life') dot.remove();
+    });
+    promptDust.append(dot);
+  }
+};
+
+// the stirred sky, variant B: every keystroke breathes a mote or two into
+// being AROUND THE NAME — soft round dots of the sky material (not the
+// cursor's particles), hugging the text's own width, drifting up and gone in
+// a breath. The Stars setting silences every sky, this one included.
+let promptDust: HTMLDivElement | null = null;
+let promptDustMirror: HTMLSpanElement | null = null;
+let promptTextLineL: HTMLDivElement | null = null;
+let promptTextLineR: HTMLDivElement | null = null;
+
+const setTextLines = (on: boolean): void => {
+  promptTextLineL?.classList.toggle('on', on);
+  promptTextLineR?.classList.toggle('on', on);
+};
+
+const stirPromptDust = (): void => {
+  if (promptEl === null || promptInput === null || document.documentElement.classList.contains('no-bezel-stars')) return;
+  if (promptInput.value === '') {
+    setTextLines(false);
+    return;
+  }
+  if (promptDust === null) {
+    promptDust = document.createElement('div');
+    promptDust.className = 'prompt-dust';
+    promptDust.setAttribute('aria-hidden', 'true');
+    promptEl.append(promptDust);
+  }
+  if (promptDustMirror === null) {
+    promptDustMirror = document.createElement('span');
+    promptDustMirror.className = 'shelf-prompt-input prompt-dust-mirror';
+    promptDustMirror.setAttribute('aria-hidden', 'true');
+    promptEl.append(promptDustMirror);
+  }
+  if (promptTextLineL === null || promptTextLineR === null) {
+    promptTextLineL = document.createElement('div');
+    promptTextLineL.className = 'prompt-text-line left';
+    promptTextLineL.setAttribute('aria-hidden', 'true');
+    promptTextLineR = document.createElement('div');
+    promptTextLineR.className = 'prompt-text-line right';
+    promptTextLineR.setAttribute('aria-hidden', 'true');
+    promptEl.append(promptTextLineL, promptTextLineR);
+  }
+  promptDustMirror.textContent = promptInput.value;
+  setTextLines(true);
+  const hostR = promptDust.getBoundingClientRect();
+  const elR = promptEl.getBoundingClientRect();
+  const inputR = promptInput.getBoundingClientRect();
+  const textR = promptDustMirror.getBoundingClientRect();
+  // the mirror is parked off-screen on purpose — only its WIDTH is truth.
+  // the text's real seat is centered in the input, so derive it from there.
+  const midX = inputR.left + inputR.width / 2;
+  const textLeft = midX - textR.width / 2;
+  const textRight = midX + textR.width / 2;
+  // the lines ride the name: they stand 14px outside the text's own width
+  if (promptTextLineL !== null) promptTextLineL.style.right = `${Math.round(elR.right - textLeft + 14)}px`;
+  if (promptTextLineR !== null) promptTextLineR.style.left = `${Math.round(textRight - elR.left + 14)}px`;
+  const midY = Math.round(inputR.top + inputR.height / 2 - elR.top);
+  if (promptTextLineL !== null) promptTextLineL.style.top = `${midY}px`;
+  if (promptTextLineR !== null) promptTextLineR.style.top = `${midY}px`;
+  // the standing population: fifteen void-style motes that are simply THERE
+  // while the naming prompt is open — unbothered by typing
+  maintainScatter();
+  const sparkCount = promptDust.querySelectorAll('span:not([data-scatter])').length;
+  if (sparkCount >= 14) return;
+  const cx = inputR.left + inputR.width / 2;
+  const half = Math.max(textR.width / 2 + 16, 34);
+  const x0 = cx - half;
+  const x1 = cx + half;
+  const spawn = Math.min(1 + (Math.random() < 0.5 ? 1 : 0), 14 - sparkCount);
+  for (let i = 0; i < spawn; i++) {
+    const dot = document.createElement('span');
+    dot.style.left = `${Math.round(x0 + Math.random() * (x1 - x0) - hostR.left)}px`;
+    dot.style.top = `${Math.round(inputR.top + inputR.height / 2 - hostR.top + (Math.random() - 0.5) * 30)}px`;
+    dot.style.setProperty('--dx', `${(Math.random() * 20 - 10).toFixed(1)}px`);
+    dot.style.setProperty('--dy', `${(-(10 + Math.random() * 16)).toFixed(1)}px`);
+    dot.style.setProperty('--dd', `${(1.8 + Math.random() * 1.2).toFixed(2)}s`);
+    dot.style.setProperty('--do', `${(0.4 + Math.random() * 0.35).toFixed(2)}`);
+    dot.addEventListener('animationend', () => dot.remove());
+    promptDust.append(dot);
+  }
+};
+
 const openPrompt = (idx: number): void => {
   if (promptEl === null || promptInput === null || promptOpen || idx < 0) return;
   promptOpen = true;
   promptPartIndex = idx;
   selectedId = null;
   shelf?.setSelected(null);
+  promptDust?.replaceChildren();
+  setTextLines(false);
   if (echoTimer !== 0) {
     window.clearTimeout(echoTimer);
     echoTimer = 0;
@@ -671,6 +802,8 @@ const openPrompt = (idx: number): void => {
     promptRiseTimer = 0;
     if (!promptOpen) return;
     promptEl?.classList.add('on');
+    maintainScatter();
+    if (scatterTimer === 0) scatterTimer = window.setInterval(maintainScatter, 900);
     requestAnimationFrame(() => promptInput?.focus());
   }, PROMPT_RISE_MS);
 };
@@ -678,6 +811,10 @@ const openPrompt = (idx: number): void => {
 const closePrompt = (restore = true): void => {
   if (!promptOpen) return;
   promptOpen = false;
+  if (scatterTimer !== 0) {
+    window.clearInterval(scatterTimer);
+    scatterTimer = 0;
+  }
   if (promptRiseTimer !== 0) {
     window.clearTimeout(promptRiseTimer);
     promptRiseTimer = 0;
@@ -896,7 +1033,7 @@ const performForget = (): void => {
   const idx = sceneIdx;
   const id = sceneId;
   commitPending = true;
-  departArtistSquare(id, idx, 'Forgotten.', () => libraryForgetArtist(name), () => {
+  departArtistSquare(id, idx, 'Forgotten', () => libraryForgetArtist(name), () => {
     commitPending = false;
   });
 };
@@ -907,7 +1044,7 @@ const performArtistDelete = (): void => {
   const idx = sceneIdx;
   const id = sceneId;
   commitPending = true;
-  departArtistSquare(id, idx, 'Deleted.', () => libraryDeleteArtist(name, 'all'), () => {
+  departArtistSquare(id, idx, 'Deleted', () => libraryDeleteArtist(name, 'all'), () => {
     commitPending = false;
   });
 };
@@ -942,7 +1079,7 @@ const performDelete = (): void => {
   setCardDissolved(sceneId, true);
   const rect = shelf?.entryRect(sceneId);
   if (departWordEl !== null && rect != null) {
-    departWordEl.textContent = 'Deleted.';
+    departWordEl.textContent = 'Deleted';
     departWordEl.style.left = `${rect.left + rect.width / 2}px`;
     departWordEl.style.top = `${rect.top + rect.height / 2}px`;
     departWordEl.classList.add('on');
@@ -1023,7 +1160,7 @@ const commitPrompt = (): void => {
       refuseName();
       return;
     }
-    if (promptEchoEl !== null) promptEchoEl.textContent = 'Created.';
+    if (promptEchoEl !== null) promptEchoEl.textContent = 'Created';
     setPromptStage('message');
     if (echoTimer !== 0) window.clearTimeout(echoTimer);
     echoTimer = window.setTimeout(() => {
@@ -1284,7 +1421,7 @@ const syncVaultLine = (): void => {
     return;
   }
   line.textContent = state === 'none'
-    ? 'Choose a folder to hold your music'
+    ? 'Choose where MOTIVE stores music'
     : 'Let\'s start by dragging a song into MOTIVE';
   const rootRect = shelfRoot.getBoundingClientRect();
   const topbar = document.getElementById('topbar');
@@ -1632,6 +1769,11 @@ export function initShelfSurface(): void {
   const rootEl = document.getElementById('shelf');
   shelfRoot = rootEl;
   if (rootEl !== null) {
+    // the empty-library sky: the night before creation; CSS fades it in only
+    // while #shelf wears .library-empty, and it gives way when the shelf fills
+    const sky = buildStarfield({ count: 40, seed: 20261012, exclude: { x: 50, y: 52, rx: 26, ry: 30 } });
+    sky.classList.add('library-sky');
+    rootEl.append(sky);
     buildLetterRuler(rootEl);
     buildLensSwitcher(rootEl);
     promptEl = document.createElement('div');
@@ -1647,6 +1789,7 @@ export function initShelfSurface(): void {
     promptInput.addEventListener('input', () => {
       if (promptStage === 'message') return;
       setPromptStage(promptInput !== null && promptInput.value !== '' ? 'typing' : 'virgin');
+      stirPromptDust();
     });
     promptInput.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -1719,6 +1862,9 @@ export function initShelfSurface(): void {
   syncAllIconTone();
   bootSettleTimer = window.setTimeout(settleBoot, 2000);
   appBus.on('session-restored', settleBoot);
+  appBus.on('summon-opened', () => {
+    if (promptOpen) closePrompt(true); // the field returns home; the summon plays over a shelf at rest
+  });
 
   void window.mr.getSettings().then((s) => {
     if (s.shelfLens !== 'playlists') return;

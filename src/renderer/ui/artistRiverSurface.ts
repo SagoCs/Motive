@@ -5,6 +5,7 @@ import { primaryOf } from '../core/searchIndex';
 import { deriveRowWash } from '../core/palette';
 import { seatBetweenInstruments, thumbOf } from '../core/dom';
 import { createRiverV2 } from './riverV2';
+import { buildVoidDust } from './starfield';
 import { openNowPlaying } from './overlay';
 import { openSongMenu } from './songMenu';
 import type { RiverV2Entry, RiverV2Region } from './riverV2';
@@ -416,11 +417,12 @@ export function initArtistRiverSurface(): void {
   emptyNote.className = 'artist-void-note';
   const noteMain = document.createElement('div');
   noteMain.className = 'artist-void-note-main';
-  noteMain.textContent = 'This river has run dry.';
+  noteMain.textContent = 'This river has run dry';
   const noteHint = document.createElement('div');
   noteHint.className = 'artist-void-note-hint';
   noteHint.textContent = 'Esc to return';
   emptyNote.append(noteMain, noteHint);
+  emptyNote.append(buildVoidDust());
   document.getElementById('artist-river')?.append(emptyNote);
 
   window.addEventListener('resize', () => {

@@ -5,8 +5,6 @@
   </picture>
 </p>
 
-<!-- The motion hero lands here: an autoplaying GIF of the living library. -->
-
 <p align="center">MOTIVE is a local music player designed to make your library effortless to explore.</p>
 
 <p align="center">Just add your music. MOTIVE will manage your songs and find synced lyrics automatically. Browse your collection through a cosmic interface with simple gestures. Or type to SUMMON any song, artist or album.</p>

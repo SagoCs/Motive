@@ -7,6 +7,7 @@ import { appBus } from '../core/appBus';
 import { libraryStore } from '../core/libraryStore';
 import { primaryOf } from '../core/searchIndex';
 import { ICON_MOTION, ICON_LIBRARY, ICON_RESTORE, ICON_NOTE, ICON_HELP } from './icons';
+import { buildVoidDust } from './starfield';
 import { createShelf, type ShelfEntry, type ShelfHandle, type ShelfRegion } from './shelf';
 import { createRiverV2, type RiverV2Entry } from './riverV2';
 import type { IndexedTrack, LibraryResult } from '../../shared/types';
@@ -128,11 +129,12 @@ const makeForgottenNote = (): HTMLDivElement => {
   node.className = 'libraries-forgotten-note';
   const main = document.createElement('div');
   main.className = 'libraries-forgotten-note-main';
-  main.textContent = 'Nothing is forgotten.';
+  main.textContent = 'Nothing is forgotten';
   const hint = document.createElement('div');
   hint.className = 'libraries-forgotten-note-hint';
   hint.textContent = 'Esc to return';
   node.append(main, hint);
+  node.append(buildVoidDust());
   return node;
 };
 
@@ -597,14 +599,14 @@ const performForgottenRestore = (): void => {
   if (fSceneId === null) return;
   const name = fSceneId.slice('forgotten-artist:'.length);
   const id = fSceneId;
-  departForgottenSquare(id, fSceneIdx, 'Restored.', () => libraryRestoreArtist(name));
+  departForgottenSquare(id, fSceneIdx, 'Restored', () => libraryRestoreArtist(name));
 };
 
 const performForgottenDelete = (): void => {
   if (fSceneId === null) return;
   const name = fSceneId.slice('forgotten-artist:'.length);
   const id = fSceneId;
-  departForgottenSquare(id, fSceneIdx, 'Deleted.', () => libraryDeleteArtist(name, 'forgotten'));
+  departForgottenSquare(id, fSceneIdx, 'Deleted', () => libraryDeleteArtist(name, 'forgotten'));
 };
 
 const enterForgotten = (): void => {

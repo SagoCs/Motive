@@ -165,6 +165,14 @@ function syncPreviewEnabled(): void {
   preview.enabled = isOracleOpen();
 }
 
+// the pointed row: hover and arrow keys feed ONE selection — the marker lives
+// only where the attention is, and Enter plays the pointed row
+function pointOracleRow(row: Element | null): void {
+  if (row === null) return;
+  const index = oracleInteractiveRows().indexOf(row as HTMLElement);
+  if (index >= 0 && index !== oracleSelection) setOracleSelection(index, false);
+}
+
 function isOracleOpen(): boolean {
   const panel = document.getElementById('search-oracle');
   return panel !== null && !panel.hidden;
@@ -336,6 +344,9 @@ function wireBezel(): void {
 }
 
 function wireSearch(): void {
+  oracleResults.addEventListener('mouseover', (e) => {
+    pointOracleRow(e.target instanceof Element ? e.target.closest('[data-interactive]') : null);
+  });
   oracleInput.addEventListener('input', () => {
     summonZone.classList.remove('summon-animate');
     updateSummonWidth();

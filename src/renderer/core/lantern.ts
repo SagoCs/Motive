@@ -531,10 +531,11 @@ function reevaluate(under: Element | null): void {
       !inDrag && under !== null && under.closest(INTERACTIVE_SELECTOR) !== null ? 'converge' : 'default';
     if (next !== state) state = next;
   }
-  const now =
-    under !== null &&
-    under.closest('.window-drag') !== null &&
-    under.closest('.no-drag') === null;
+  // in a windowed window the whole topbar is native ground: the arrow renders
+  // there and the lantern hides. The summon patch renders NOTHING at all —
+  // the blanket cursor rule keeps the arrow out while the lantern is hidden.
+  // Maximized/fullscreen the strip class is gone and the lantern owns all.
+  const now = under !== null && under.closest('.window-drag') !== null;
   if (now === inDrag) return;
   inDrag = now;
   rearm();
@@ -797,6 +798,29 @@ export const lantern = {
   clearArrowMotes(): void {
     for (const m of motes) {
       if (m.source === 'arrow') m.ttl = 0;
+    }
+    rearm();
+  },
+
+  // the confirm breath: one soft fan of dust rising from a word — the app
+  // exhaling once when something is born
+  exhale(px: number, py: number): void {
+    if (trailCanvas === null || !fx.lantern) return;
+    const count = 14 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < count; i++) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
+      const speed = 26 + Math.random() * 60;
+      spawnMote(
+        px + (Math.random() - 0.5) * 90,
+        py + (Math.random() - 0.5) * 16,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        1.1 + Math.random() * 0.7,
+        4.5 + Math.random() * 4,
+        Math.random() < 0.5,
+        1.1 + Math.random() * 0.3,
+        'arrow',
+      );
     }
     rearm();
   },
