@@ -12,6 +12,17 @@
 <p align="center">Simple to learn. Powerful to explore.</p>
 
 <p align="center">
+<a href="https://github.com/SagoCs/Motive/releases/latest/download/Motive-Setup-1.0.0.exe">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/download-dark.png">
+    <img alt="Download Motive for Windows" src="assets/download.png" width="100%">
+  </picture>
+</a>
+</p>
+
+<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. You can always check MOTIVE's code for peace of mind.</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/features-dark.png">
     <img alt="Features" src="assets/features.png" width="100%">
@@ -30,13 +41,3 @@
 
 <p align="center"><img src="assets/summon.png" alt="The Motive summon bar mid-search, with artist and song results ranked below" width="100%"></p>
 
-<p align="center">
-<a href="https://github.com/SagoCs/Motive/releases/latest/download/Motive-Setup-1.0.0.exe">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/download-dark.png">
-    <img alt="Download Motive for Windows" src="assets/download.png" width="100%">
-  </picture>
-</a>
-</p>
-
-<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. You can always check MOTIVE's code for peace of mind.</p>
