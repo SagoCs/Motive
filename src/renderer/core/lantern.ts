@@ -21,7 +21,9 @@ const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, [role="slider"
 const FALLBACK_ACCENT = '#f0f2f6';
 const HALO_STRENGTH = 0.7;
 const CANVAS_Z = 999999;
-const EASE = 0.3;
+// the fade converges by CLOCK TIME (per second), not per frame — the old
+// 0.3-per-frame ease at 60fps, but frame-rate-proof under throttling
+const EASE_RATE = 21;
 const CONVERGED = 0.01;
 const VISIBLE_FLOOR = 0.02;
 const ACCENT_CHASE_MS = 850;
@@ -559,6 +561,9 @@ function frame(ts: number): void {
   raf = 0;
   if (!active || canvas === null) return;
   const dt = lastTs === 0 ? 0.016 : Math.min((ts - lastTs) / 1000, 0.05);
+  // the ease reads real elapsed time (capped at a second, not at the trail's
+  // 0.05) so a slow or throttled frame still converges in real time
+  const dtEase = lastTs === 0 ? 0.016 : Math.min((ts - lastTs) / 1000, 1);
   lastTs = ts;
   const nowMs = performance.now();
   if (nowMs < chaseUntil) {
@@ -581,7 +586,7 @@ function frame(ts: number): void {
     }
   }
   const target = inside && !inDrag ? 0.78 : 0;
-  alpha += (target - alpha) * EASE;
+  alpha += (target - alpha) * (1 - Math.exp(-dtEase * EASE_RATE));
   if (Math.abs(target - alpha) < CONVERGED) alpha = target;
   syncSprite();
   const shown = alpha > VISIBLE_FLOOR ? alpha : 0;

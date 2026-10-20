@@ -1,8 +1,11 @@
 import { addVizTarget } from '../core/audioBands';
 
 const BARS = 48;
-const ATTACK = 0.55;
-const DECAY = 0.22;
+// The wave now arrives at 30Hz (audioBands' half-rate work beat) — the
+// factors are raised from 0.55/0.22 so the per-second response speed the
+// 60Hz draw had is preserved exactly.
+const ATTACK = 0.8;
+const DECAY = 0.39;
 const TILT_BOOST = 0.9;
 const HIGH_CUT = 0.75;
 
