@@ -77,6 +77,11 @@ function loadWindowState(): SavedWindowState | null {
   }
 }
 
+// the window's intended state — what the app DECIDED, not what the OS
+// reports mid-transition. Announcing the live flag sent yesterday's truth:
+// every toggle left the drag strip one press behind (owner report 2026-10-22).
+let intendedFullscreen = false;
+
 function createWindow(): void {
   const saved = loadWindowState();
   const win = new BrowserWindow({
@@ -103,7 +108,10 @@ function createWindow(): void {
   // saves' maximized flag maps to fullscreen too — "they wanted big" — for
   // the framed OS-maximize middle ground is deleted by ruling (owner
   // 2026-10-22): windowed and fullscreen are the app's only two states.
-  if (process.env.MOTIVE_HIDDEN !== '1' && (saved?.fullscreen === true || saved?.maximized === true)) win.setFullScreen(true);
+  if (process.env.MOTIVE_HIDDEN !== '1' && (saved?.fullscreen === true || saved?.maximized === true)) {
+    intendedFullscreen = true;
+    win.setFullScreen(true);
+  }
   win.on('close', () => {
     kvSet('windowState:v1', { bounds: win.getNormalBounds(), maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
   });
@@ -116,7 +124,7 @@ function createWindow(): void {
   bindWindowControls();
   bindFocusRescan(win);
   const announceWindowState = (): void => {
-    win.webContents.send('window:state', win.isFullScreen());
+    win.webContents.send('window:state', intendedFullscreen);
   };
   win.on('maximize', announceWindowState);
   win.on('unmaximize', announceWindowState);
@@ -134,7 +142,8 @@ function bindWindowControls(): void {
     if (win === null) return;
     // the big-window button toggles REAL fullscreen — the framed OS-maximize
     // middle ground is deleted; windowed and fullscreen are the only states
-    win.setFullScreen(!win.isFullScreen());
+    intendedFullscreen = !intendedFullscreen;
+    win.setFullScreen(intendedFullscreen);
   });
   ipcMain.on('window:close', (e) => {
     BrowserWindow.fromWebContents(e.sender)?.close();
