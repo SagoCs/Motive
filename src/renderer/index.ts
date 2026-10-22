@@ -57,8 +57,8 @@ function boot(): void {
   initOverlay();
   initSettingsPanel(() => {});
   initWindowControls();
-  window.mr.onWindowState(({ maximizedOrFullscreen }) => {
-    document.getElementById('topbar')?.classList.toggle('window-drag', !maximizedOrFullscreen);
+  window.mr.onWindowState(({ fullscreen }) => {
+    document.getElementById('topbar')?.classList.toggle('window-drag', !fullscreen);
   });
   lantern.init();
   initShelfSurface();

@@ -50,6 +50,7 @@ app.on('window-all-closed', () => {
 interface SavedWindowState {
   bounds?: { x: number; y: number; width: number; height: number };
   maximized?: boolean;
+  fullscreen?: boolean;
 }
 
 function loadWindowState(): SavedWindowState | null {
@@ -70,7 +71,7 @@ function loadWindowState(): SavedWindowState | null {
     const height = Math.min(b.height, work.height);
     const x = Math.max(work.x, Math.min(b.x, work.x + work.width - width));
     const y = Math.max(work.y, Math.min(b.y, work.y + work.height - height));
-    return { bounds: { x, y, width, height }, maximized: raw.maximized === true };
+    return { bounds: { x, y, width, height }, maximized: raw.maximized === true, fullscreen: raw.fullscreen === true };
   } catch {
     return null;
   }
@@ -98,9 +99,13 @@ function createWindow(): void {
     },
   });
   mainWindow = win;
-  if (saved?.maximized === true && process.env.MOTIVE_HIDDEN !== '1') win.maximize();
+  // the app remembers fullscreen: closed fullscreen, opened fullscreen. Old
+  // saves' maximized flag maps to fullscreen too — "they wanted big" — for
+  // the framed OS-maximize middle ground is deleted by ruling (owner
+  // 2026-10-22): windowed and fullscreen are the app's only two states.
+  if (process.env.MOTIVE_HIDDEN !== '1' && (saved?.fullscreen === true || saved?.maximized === true)) win.setFullScreen(true);
   win.on('close', () => {
-    kvSet('windowState:v1', { bounds: win.getNormalBounds(), maximized: win.isMaximized() });
+    kvSet('windowState:v1', { bounds: win.getNormalBounds(), maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
   });
   win.once('ready-to-show', () => {
     if (process.env.MOTIVE_HIDDEN !== '1') win.show();
@@ -111,7 +116,7 @@ function createWindow(): void {
   bindWindowControls();
   bindFocusRescan(win);
   const announceWindowState = (): void => {
-    win.webContents.send('window:state', win.isMaximized() || win.isFullScreen());
+    win.webContents.send('window:state', win.isFullScreen());
   };
   win.on('maximize', announceWindowState);
   win.on('unmaximize', announceWindowState);
@@ -127,13 +132,9 @@ function bindWindowControls(): void {
   ipcMain.on('window:maximize', (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (win === null) return;
-    if (process.env.MOTIVE_HIDDEN === '1') {
-      const { workArea } = screen.getPrimaryDisplay();
-      win.setBounds(workArea);
-      return;
-    }
-    if (win.isMaximized()) win.unmaximize();
-    else win.maximize();
+    // the big-window button toggles REAL fullscreen — the framed OS-maximize
+    // middle ground is deleted; windowed and fullscreen are the only states
+    win.setFullScreen(!win.isFullScreen());
   });
   ipcMain.on('window:close', (e) => {
     BrowserWindow.fromWebContents(e.sender)?.close();

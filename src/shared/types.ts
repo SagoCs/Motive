@@ -117,7 +117,7 @@ export interface MrApi {
   storageGet(key: string): Promise<unknown>;
   storageSet(key: string, value: unknown): Promise<void>;
   window: WindowControls;
-  onWindowState(cb: (state: { maximizedOrFullscreen: boolean }) => void): () => void;
+  onWindowState(cb: (state: { fullscreen: boolean }) => void): () => void;
   onLibraryProgress(cb: (p: LibraryProgress) => void): () => void;
   onLibraryIndexed(cb: (r: LibraryResult) => void): () => void;
 }

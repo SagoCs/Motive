@@ -45,7 +45,7 @@ const api: MrApi = {
     close: () => ipcRenderer.send('window:close'),
   },
   onWindowState: (cb) => {
-    const listener = (_e: unknown, maximizedOrFullscreen: boolean): void => cb({ maximizedOrFullscreen });
+    const listener = (_e: unknown, fullscreen: boolean): void => cb({ fullscreen });
     ipcRenderer.on('window:state', listener);
     return () => ipcRenderer.removeListener('window:state', listener);
   },
