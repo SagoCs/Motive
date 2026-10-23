@@ -81,6 +81,10 @@ function loadWindowState(): SavedWindowState | null {
 // reports mid-transition. Announcing the live flag sent yesterday's truth:
 // every toggle left the drag strip one press behind (owner report 2026-10-22).
 let intendedFullscreen = false;
+// the windowed size, kept fresh — leaving fullscreen on a frameless window
+// sometimes stays at the fullscreen SIZE until the window is nudged, so the
+// app re-asserts this itself instead of waiting for a drag
+let windowedBounds: { x: number; y: number; width: number; height: number } | null = null;
 
 function createWindow(): void {
   const saved = loadWindowState();
@@ -104,6 +108,7 @@ function createWindow(): void {
     },
   });
   mainWindow = win;
+  windowedBounds = win.getBounds();
   // the app remembers fullscreen: closed fullscreen, opened fullscreen. Old
   // saves' maximized flag maps to fullscreen too — "they wanted big" — for
   // the framed OS-maximize middle ground is deleted by ruling (owner
@@ -130,6 +135,11 @@ function createWindow(): void {
   win.on('unmaximize', announceWindowState);
   win.on('enter-full-screen', announceWindowState);
   win.on('leave-full-screen', announceWindowState);
+  win.on('resize', () => {
+    // a maximized or fullscreen size is a temporary state, never "your
+    // windowed size" — the memory only records what windowed really was
+    if (!win.isFullScreen() && !win.isMaximized()) windowedBounds = win.getBounds();
+  });
   void win.loadFile(join(__dirname, 'index.html'));
 }
 
@@ -143,7 +153,23 @@ function bindWindowControls(): void {
     // the big-window button toggles REAL fullscreen — the framed OS-maximize
     // middle ground is deleted; windowed and fullscreen are the only states
     intendedFullscreen = !intendedFullscreen;
-    win.setFullScreen(intendedFullscreen);
+    if (intendedFullscreen) {
+      const b = win.getBounds();
+      if (b.width > 200 && b.height > 150) windowedBounds = b;
+      win.setFullScreen(true);
+    } else {
+      win.setFullScreen(false);
+      // Windows sometimes leaves the window at the fullscreen SIZE until the
+      // window is nudged — re-assert the windowed size once the transition
+      // settles, so windowed is windowed the instant you leave fullscreen
+      if (windowedBounds !== null) {
+        const b = windowedBounds;
+        setTimeout(() => {
+          const w = BrowserWindow.fromWebContents(e.sender);
+          if (w !== null && !w.isFullScreen()) w.setBounds(b);
+        }, 220);
+      }
+    }
   });
   ipcMain.on('window:close', (e) => {
     BrowserWindow.fromWebContents(e.sender)?.close();
