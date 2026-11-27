@@ -8,6 +8,12 @@ export type PreviewEventMap = {
   active: { trackId: string | null };
 };
 
+declare global {
+  interface Window {
+    __previewAudio?: HTMLAudioElement;
+  }
+}
+
 const DWELL_MS = 1400;
 
 class PreviewService {
@@ -21,13 +27,31 @@ class PreviewService {
   private activeId: string | null = null;
   private duckBase = 1;
   private mainHeld = false;
+  private previewLevel = 0.9;
 
   constructor() {
     this.audio.preload = 'auto';
     this.audio.volume = 0.9;
+    // the preview respects the timeline slider: the slider's own setVolume
+    // emits this event (the duck's fade-to-zero uses the silent property
+    // setter, so the two never confuse the preview)
+    player.bus.on('volume', ({ volume }) => {
+      this.previewLevel = volume;
+      if (this.activeId !== null) {
+        if (this.fadeAnim !== 0) {
+          cancelAnimationFrame(this.fadeAnim);
+          this.fadeAnim = 0;
+        }
+        this.audio.volume = volume;
+      }
+    });
+    window.__previewAudio = this.audio;
   }
 
   hoverEnter(track: IndexedTrack): void {
+    if (!this.enabled) return;
+    this.previewLevel = player.volume;
+    if (this.activeId === track.id) return;
     if (!this.enabled || this.activeId === track.id) return;
     this.cancelDwell();
     this.pendingId = track.id;
@@ -101,9 +125,9 @@ class PreviewService {
         });
       }
       this.audio.currentTime = Math.min(startSec, Math.max(0, (this.audio.duration || 0) - 1));
-      this.audio.volume = switching ? 0.4 : 0;
+      this.audio.volume = switching ? this.previewLevel * 0.4 : 0;
       await this.audio.play();
-      this.fadeElTo(0.9, switching ? 240 : 520);
+      this.fadeElTo(this.previewLevel, switching ? 240 : 520);
     } catch {
       this.stop();
     }

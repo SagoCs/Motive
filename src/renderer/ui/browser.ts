@@ -12,7 +12,7 @@ import {
   type ArtistEntry,
   type SearchIndexes,
 } from '../core/searchIndex';
-import { deriveRowWash } from '../core/palette';
+import { deriveRowWash, deriveAccent } from '../core/palette';
 import { isOverlayOpen, toggleNowPlaying } from './overlay';
 import { ICON_ALL_ARTISTS, ICON_NOTE } from './icons';
 import { attachHoverLabel } from './hoverLabels';
@@ -44,6 +44,7 @@ let summonZone: HTMLElement;
 let summonVeilEl: HTMLElement | null = null;
 let debounceHandle = 0;
 let oracleSelection = -1;
+let hovered: HoveredRow | null = null;
 let summonField: HTMLElement;
 let summonMirror: HTMLElement;
 let summonWord: HTMLElement;
@@ -144,8 +145,11 @@ export function initBrowser(onCompactLyric?: (text: string | null, upcoming: boo
     if (isOracleOpen()) closeOracle();
   });
 
-  preview.bus.on('pending', ({ trackId }) => markPreview('preview-pending', trackId));
-  preview.bus.on('active', ({ trackId }) => markPreview('previewing', trackId));
+  preview.bus.on('active', ({ trackId }) => {
+    if (hovered === null) return;
+    if (trackId === null) hovered.unlit();
+    else if (trackId === hovered.trackId) hovered.lit();
+  });
 
   syncPreviewEnabled();
   wireSearch();
@@ -228,6 +232,7 @@ function closeOracle(byActivation = false): void {
   summonZone.classList.add('summon-animate');
   summonVeilEl?.classList.remove('on');
   preview.cancel();
+  hovered?.leave();
   syncPreviewEnabled();
   oracleInput.value = '';
   oracleInput.blur();
@@ -818,7 +823,7 @@ function oracleSongRow(track: import('../../shared/types').IndexedTrack): HTMLEl
       : '--:--';
 
   row.append(meta, dur);
-  attachPreview(row, track);
+  attachPreview(row, [track], track.palette, false);
   row.addEventListener('click', () => {
     closeOracle(true);
     preview.hardStop();
@@ -862,6 +867,7 @@ function oracleAlbumRow(album: AlbumEntry): HTMLElement {
   meta.append(title, sub);
 
   row.append(meta);
+  attachPreview(row, album.tracks, album.palette, true);
   row.addEventListener('click', () => {
     closeOracle(true);
     if (summonEnterArtist(album.artist, { dimToAlbum: album.name })) return;
@@ -895,6 +901,9 @@ function oracleArtistRow(artist: ArtistEntry): HTMLElement {
   meta.append(title, sub);
 
   row.append(meta);
+  if (artist.key !== 'motive:all-artists') {
+    attachPreview(row, artist.albums.flatMap((album) => album.tracks), null, true);
+  }
   row.addEventListener('click', () => {
     closeOracle(true);
     if (artistRiverSurface.isOpen() && artistRiverSurface.activeName() === artist.name) return;
@@ -906,9 +915,10 @@ function oracleArtistRow(artist: ArtistEntry): HTMLElement {
 function oraclePlaylistRow(playlist: Playlist): HTMLElement {
   const row = el('div', 'oracle-row kind-playlist');
   row.dataset.interactive = '1';
-  const cover = playlist.tracks
-    .map((ref) => libraryStore.getTrackList().find((t) => t.id === ref.trackId))
-    .find((t) => t !== undefined && t.artFile !== null);
+  const resolved = playlist.tracks
+    .map((ref) => libraryStore.getTrackList().find((t) => t.id === ref.trackId || t.absPath === ref.absPath))
+    .filter((t) => t !== undefined);
+  const cover = resolved.find((t) => t.artFile !== null);
   if (cover !== undefined && cover.artFile !== null) {
     row.style.backgroundImage = `url("${mediaUrl(cover.artFile)}")`;
   }
@@ -923,6 +933,7 @@ function oraclePlaylistRow(playlist: Playlist): HTMLElement {
   meta.append(title, sub);
 
   row.append(meta);
+  attachPreview(row, resolved, null, true);
   row.addEventListener('click', () => {
     closeOracle(true);
     if (playlistRiverSurface.isOpen() && playlistRiverSurface.activeId() === playlist.id) return;
@@ -946,26 +957,107 @@ function syncShelf(): void {
 }
 
 function render(): void {
-  preview.cancel();
   uiTheme.popPreview();
   if (renderedMode !== state.mode) artistRiverSurface.close();
   syncShelf();
   renderedMode = state.mode;
 }
 
-function markPreview(className: 'preview-pending' | 'previewing', trackId: string | null): void {
-  for (const node of document.querySelectorAll<HTMLElement>(`[data-track-id].${className}`)) {
-    node.classList.remove(className);
-  }
-  if (trackId === null) return;
-  document.querySelector<HTMLElement>(`[data-track-id="${trackId}"]`)?.classList.add(className);
+interface HoveredRow {
+  trackId: string;
+  lit: () => void;
+  unlit: () => void;
+  leave: () => void;
 }
 
-function attachPreview(row: HTMLElement, track: import('../../shared/types').IndexedTrack): void {
+const TRACE_NS = 'http://www.w3.org/2000/svg';
+const TRACE_SETTLE_MS = 280;
+const LABEL_SWAP_MS = 160;
+
+function attachPreview(row: HTMLElement, tracks: import('../../shared/types').IndexedTrack[], palette: readonly string[] | null, names: boolean): void {
+  if (tracks.length === 0) return;
+  const tone = deriveAccent(palette as string[] | null).b;
+  const trace = document.createElementNS(TRACE_NS, 'svg');
+  trace.setAttribute('class', 'oracle-trace');
+  for (const part of ['glow-far', 'glow-near', 'line']) {
+    const stroke = document.createElementNS(TRACE_NS, 'rect');
+    stroke.setAttribute('class', part);
+    stroke.setAttribute('pathLength', '100');
+    trace.append(stroke);
+  }
+  trace.style.setProperty('--trace-tone', tone);
+  row.append(trace);
+  const label = row.querySelector<HTMLElement>('.song-sub');
+  const rest = label?.textContent ?? '';
+  const state = { trackId: '', title: '', settle: 0, swap: 0, morphed: false };
+  const traceOn = (): void => {
+    window.clearTimeout(state.settle);
+    trace.style.strokeDashoffset = '';
+    row.classList.remove('trace-fade');
+    row.classList.add('trace-on');
+  };
+  const traceOff = (): void => {
+    window.clearTimeout(state.settle);
+    if (!row.classList.contains('trace-on') && !row.classList.contains('trace-fade')) return;
+    const held = getComputedStyle(trace).strokeDashoffset;
+    row.classList.remove('trace-on', 'trace-lit');
+    trace.style.strokeDashoffset = held;
+    row.classList.add('trace-fade');
+    void getComputedStyle(trace).opacity;
+    state.settle = window.setTimeout(() => {
+      trace.style.strokeDashoffset = '';
+      row.classList.remove('trace-fade');
+    }, TRACE_SETTLE_MS);
+  };
+  const labelMorph = (): void => {
+    if (label === null || state.morphed) return;
+    state.morphed = true;
+    label.style.opacity = '0';
+    state.swap = window.setTimeout(() => {
+      label.textContent = `Preview: ${state.title}`;
+      label.style.color = tone;
+      label.style.opacity = '';
+    }, LABEL_SWAP_MS);
+  };
+  const labelRestore = (): void => {
+    window.clearTimeout(state.swap);
+    if (label === null || !state.morphed) return;
+    state.morphed = false;
+    label.style.opacity = '0';
+    state.swap = window.setTimeout(() => {
+      label.textContent = rest;
+      label.style.color = '';
+      label.style.opacity = '';
+    }, LABEL_SWAP_MS);
+  };
+  const controller: HoveredRow = {
+    trackId: '',
+    lit: (): void => {
+      if (!row.classList.contains('trace-on')) return;
+      row.classList.add('trace-lit');
+      if (names) labelMorph();
+    },
+    unlit: (): void => {
+      row.classList.remove('trace-lit');
+      labelRestore();
+    },
+    leave: (): void => {
+      traceOff();
+      labelRestore();
+      if (hovered === controller) hovered = null;
+    },
+  };
   row.addEventListener('mouseenter', () => {
-    preview.hoverEnter(track);
+    const pick = tracks[Math.floor(Math.random() * tracks.length)];
+    if (pick === undefined) return;
+    state.title = pick.title;
+    controller.trackId = pick.id;
+    traceOn();
+    hovered = controller;
+    preview.hoverEnter(pick);
   });
   row.addEventListener('mouseleave', () => {
+    controller.leave();
     preview.hoverLeave();
   });
 }

@@ -1502,6 +1502,86 @@ body:has(#veil.ask) #shelf {
   background: none;
 }
 
+/* the trace: one line per row, born with the row and never remade — the
+   countdown made visible. The OFF state carries the fade, so it runs both
+   ways; the drawing engine owns the travel, the app only flips trace-on and
+   trace-lit (owner design 2026-11-27) */
+.oracle-trace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+  fill: none;
+  stroke: var(--trace-tone, var(--acc-b));
+  stroke-dasharray: 100px;
+  stroke-dashoffset: 100px;
+  opacity: 0;
+  transition: opacity 220ms var(--ease-drift);
+}
+
+.oracle-trace rect {
+  x: 0.75px;
+  y: 0.75px;
+  width: calc(100% - 1.5px);
+  height: calc(100% - 1.5px);
+}
+
+.oracle-trace .line {
+  stroke-width: 1.5px;
+  transition: stroke-width 220ms var(--ease-drift);
+}
+
+/* the glow: two wide faint strokes under the line, riding its one travel —
+   plain strokes, no blur (blur re-rasterizes every frame) */
+.oracle-trace .glow-near,
+.oracle-trace .glow-far {
+  transition: opacity 220ms var(--ease-drift);
+}
+
+.oracle-trace .glow-near {
+  stroke-width: 4px;
+  opacity: 0.22;
+}
+
+.oracle-trace .glow-far {
+  stroke-width: 9px;
+  opacity: 0.07;
+}
+
+.oracle-row.trace-on > .oracle-trace {
+  opacity: 1;
+  animation: oracle-trace-draw 1400ms linear both;
+}
+
+.oracle-row.trace-lit > .oracle-trace .line {
+  stroke-width: 2px;
+}
+
+.oracle-row.trace-lit > .oracle-trace .glow-near {
+  opacity: 0.3;
+}
+
+.oracle-row.trace-lit > .oracle-trace .glow-far {
+  opacity: 0.1;
+}
+
+@keyframes oracle-trace-draw {
+  from {
+    stroke-dashoffset: 100px;
+  }
+
+  to {
+    stroke-dashoffset: 0px;
+  }
+}
+
+.oracle-row .song-sub {
+  transition: opacity 160ms ease, color 220ms ease;
+}
+
 #search-oracle {
   position: fixed;
   top: calc(var(--topbar-h) - 1px);
@@ -1724,29 +1804,18 @@ body:has(#veil.ask) #shelf {
   transition: opacity 160ms ease, background-color 700ms ease;
 }
 
-.oracle-row.playing::after {
+/* the bar follows the hand: the keyboard-selected row and the hovered row
+   carry it exactly as the playing row does — the arrows and the mouse move
+   it now (owner report 2026-11-25: the bar marked only the playing song and
+   read as stuck). Playing keeps its own bar; two bars = two honest truths. */
+.oracle-row.playing::after,
+.oracle-row.oracle-keyboard-selected::after,
+#search-oracle .oracle-row:hover::after {
   opacity: 0.9;
 }
 
 #search-oracle .song-title {
   color: var(--moon);
-}
-
-#search-oracle .oracle-row.preview-pending .song-title {
-  color: var(--moon-bright);
-}
-
-#search-oracle .oracle-row.previewing {
-  box-shadow:
-    inset 0 0 22px color-mix(in srgb, var(--acc-glow) 7%, transparent),
-    0 0 20px color-mix(in srgb, var(--acc-glow) 14%, transparent);
-  transition: box-shadow 700ms ease
-}
-
-#search-oracle .oracle-row.previewing .song-title {
-  color: var(--moon-bright);
-  text-shadow: 0 0 16px color-mix(in srgb, var(--acc-glow) 55%, transparent);
-  transition: text-shadow 700ms ease
 }
 
 #search-oracle .oracle-row:hover .song-title,
@@ -2932,4 +3001,12 @@ html.no-hover-labels .hover-label {
 
 html.no-bezel-stars .starfield {
   opacity: 0;
+}
+
+/* one mark at a time: while the trace draws, lights, or fades, the left accent
+   bar stands down — it would read as a second line (owner report 2026-11-27) */
+.oracle-row.trace-on::after,
+.oracle-row.trace-lit::after,
+.oracle-row.trace-fade::after {
+  opacity: 0 !important;
 }
