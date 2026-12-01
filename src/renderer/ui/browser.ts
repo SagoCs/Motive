@@ -346,6 +346,24 @@ function wireBezel(): void {
       oracleInput.focus();
     }
   });
+  // the hand state rides two classes the styles read (lit / spread), never
+  // :has() — a rule that looks at other elements made every text change on
+  // the page restyle every card of an open river world (2026-11-30)
+  const lit = new Set<Element>();
+  const syncHover = (): void => {
+    summonZone.classList.toggle('lit', lit.size > 0);
+    summonZone.classList.toggle('spread', Array.from(lit).some((el) => el.matches('#search-summon, #summon-sun, #summon-word')));
+  };
+  summonZone.querySelectorAll('#search-summon, #summon-sun, #summon-word, .summon-line').forEach((el) => {
+    el.addEventListener('pointerenter', () => {
+      lit.add(el);
+      syncHover();
+    });
+    el.addEventListener('pointerleave', () => {
+      lit.delete(el);
+      syncHover();
+    });
+  });
 }
 
 function wireSearch(): void {

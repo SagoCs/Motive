@@ -38,7 +38,7 @@ export function initSettingsPanel(onLibraryChanged: () => void): void {
 
   const flag = (value: boolean | undefined): string => (value !== false ? 'on' : 'off');
   const onOff = (
-    key: 'motionPulse' | 'motionLantern' | 'motionRhythm' | 'timelineLyrics' | 'hoverPrompts' | 'bezelStars',
+    key: 'motionPulse' | 'motionLantern' | 'timelineLyrics' | 'hoverPrompts' | 'bezelStars',
   ) => ({
     value: (): string => flag(latest?.[key]),
     activate: (): void => save({ [key]: latest?.[key] === false }),
@@ -58,13 +58,6 @@ export function initSettingsPanel(onLibraryChanged: () => void): void {
       description: 'Remove the particle effects of the cursor',
       type: 'toggle',
       ...onOff('motionLantern'),
-    },
-    {
-      id: 'set-motion-rhythm',
-      label: 'Breathing art',
-      description: 'Expanded songs have audio-reactive cover arts',
-      type: 'toggle',
-      ...onOff('motionRhythm'),
     },
     {
       id: 'set-hover-prompts',

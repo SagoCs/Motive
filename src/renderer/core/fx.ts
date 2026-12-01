@@ -4,7 +4,6 @@ import { appBus } from './appBus';
 export const fx = {
   pulse: true,
   lantern: true,
-  rhythm: true,
   timelineLyrics: true,
   hoverPrompts: true,
   bezelStars: true,
@@ -25,15 +24,12 @@ export const TIMELINE_SCALE: Record<LyricSize, string> = {
 export function applyMotionFlags(settings: {
   motionPulse?: boolean;
   motionLantern?: boolean;
-  motionRhythm?: boolean;
 }): void {
   fx.pulse = settings.motionPulse !== false;
   fx.lantern = settings.motionLantern !== false;
-  fx.rhythm = settings.motionRhythm !== false;
 
   const root = document.documentElement.classList;
   root.toggle('no-pulse', !fx.pulse);
-  root.toggle('no-breath', !fx.rhythm);
   appBus.emit('motion-flags', { lantern: fx.lantern });
 }
 

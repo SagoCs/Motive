@@ -46,10 +46,15 @@ function clone(p: Playlist): Playlist {
   };
 }
 
+function sameRoots(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((r) => b.some((x) => x === r));
+}
+
 class PlaylistsStore {
   private readonly bus = new Bus<Events>();
   private items: Playlist[] = [];
   private loaded = false;
+  private lastRoots: string[] | null = null;
 
   get ready(): boolean {
     return this.loaded;
@@ -78,6 +83,12 @@ class PlaylistsStore {
         }))
       : [];
     this.loaded = true;
+    libraryStore.onChange(() => {
+      if (this.sweep() === 0) return;
+      void this.persist();
+      this.emit();
+    });
+    if (this.sweep() > 0) void this.persist();
     this.emit();
   }
 
@@ -214,6 +225,30 @@ class PlaylistsStore {
       }
     }
     if (changed > 0) void this.persist();
+  }
+
+  private sweep(): number {
+    if (!this.loaded) return 0;
+    const result = libraryStore.result;
+    if (result === null || !result.ok) return 0;
+    const roots = result.roots;
+    const moved = this.lastRoots !== null && !sameRoots(this.lastRoots, roots);
+    this.lastRoots = roots;
+    if (moved) return 0;
+    const byId = new Set<string>();
+    const byPath = new Set<string>();
+    for (const track of result.tracks) {
+      byId.add(track.id);
+      byPath.add(track.absPath);
+    }
+    let dropped = 0;
+    for (const pl of this.items) {
+      const kept = pl.tracks.filter((ref) => byId.has(ref.trackId) || byPath.has(ref.absPath));
+      if (kept.length === pl.tracks.length) continue;
+      dropped += pl.tracks.length - kept.length;
+      pl.tracks = kept;
+    }
+    return dropped;
   }
 
   private async persist(): Promise<void> {

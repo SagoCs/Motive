@@ -1102,6 +1102,7 @@ export function createShelf(options: ShelfOptions = {}): ShelfHandle {
       for (const card of cards) {
         const on = id !== null && card.id === id;
         card.veilEl.classList.toggle('speaking', on);
+        card.el.classList.toggle('speaking', on);
         if (on) card.veilWord.textContent = word;
       }
     },

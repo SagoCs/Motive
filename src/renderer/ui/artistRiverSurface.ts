@@ -4,6 +4,7 @@ import { mediaUrl, player } from '../core/player';
 import { primaryOf } from '../core/searchIndex';
 import { deriveRowWash } from '../core/palette';
 import { seatBetweenInstruments, thumbOf } from '../core/dom';
+import { crownGlow, shuffledAvoidingHead } from '../core/songActions';
 import { createRiverV2 } from './riverV2';
 import { buildVoidDust } from './starfield';
 import { openNowPlaying } from './overlay';
@@ -23,7 +24,8 @@ let river: ReturnType<typeof createRiverV2> | null = null;
 let floor: HTMLDivElement | null = null;
 let emptyNote: HTMLDivElement | null = null;
 let titleEl: HTMLDivElement | null = null;
-let titleSubEl: HTMLDivElement | null = null;
+let playBtnEl: HTMLButtonElement | null = null;
+let shuffleBtnEl: HTMLButtonElement | null = null;
 let floorTimer = 0;
 let opened = false;
 let closing = false;
@@ -146,10 +148,6 @@ const applyDim = (album: string): void => {
   river?.setDimSpan(lo, hi, false);
   dimSpanDisplay = { first: toEntry(lo), last: toEntry(hi) };
   ensureTitle(artistName ?? '');
-  if (titleSubEl !== null) {
-    titleSubEl.textContent = album;
-    titleSubEl.classList.add('on');
-  }
   const home = dimHomeIndex();
   river?.scrollTo(home >= 0 ? home : toEntry(first));
 };
@@ -157,7 +155,6 @@ const applyDim = (album: string): void => {
 const clearDim = (): void => {
   dimAlbum = null;
   dimSpanDisplay = null;
-  titleSubEl?.classList.remove('on');
   river?.setDimSpan(0, null);
 };
 
@@ -170,15 +167,37 @@ const ensureFloor = (): HTMLDivElement => {
   return node;
 };
 
+// the artist crown: the name on the shared seat, and the play and shuffle
+// words one clean step beneath — the same grammar as every world's crown
+// (owner ruling 2026-11-30). Dimmed to an album, the words mean that album;
+// idle, they mean the whole artist. The lit cards carry the "which album".
 const ensureTitle = (name: string): HTMLDivElement => {
   if (titleEl === null) {
     const node = document.createElement('div');
     node.id = 'artist-title';
     const nameEl = document.createElement('div');
     nameEl.className = 'world-title-name';
-    titleSubEl = document.createElement('div');
-    titleSubEl.className = 'world-title-sub';
-    node.append(nameEl, titleSubEl);
+    const actions = document.createElement('div');
+    actions.className = 'world-crown-actions';
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'world-crown-word';
+    playBtn.textContent = 'Play';
+    const shuffleBtn = document.createElement('button');
+    shuffleBtn.type = 'button';
+    shuffleBtn.className = 'world-crown-word';
+    shuffleBtn.textContent = 'Shuffle';
+    actions.append(playBtn, shuffleBtn);
+    actions.addEventListener('pointerdown', (e) => e.stopPropagation());
+    actions.addEventListener('click', (e) => e.stopPropagation());
+    playBtn.addEventListener('click', () => artistRiverSurface.playAll());
+    shuffleBtn.addEventListener('click', () => artistRiverSurface.shuffleAll());
+    playBtnEl = playBtn;
+    shuffleBtnEl = shuffleBtn;
+    const extra = document.createElement('div');
+    extra.className = 'world-crown-extra';
+    extra.append(actions);
+    node.append(nameEl, extra);
     document.body.append(node);
     titleEl = node;
   }
@@ -186,6 +205,20 @@ const ensureTitle = (name: string): HTMLDivElement => {
   if (nameEl !== null) nameEl.textContent = name;
   seatBetweenInstruments(titleEl);
   return titleEl;
+};
+
+const syncCrown = (): void => {
+  titleEl?.querySelector('.world-crown-actions')?.classList.toggle('on', opened && feed.length > 0);
+  syncGlow();
+};
+
+// dimmed to an album the words mean that album's slice; idle, the whole
+// artist — the glow reports whichever the queue currently is
+const syncGlow = (): void => {
+  const candidate = dimAlbum !== null ? feed.filter((t) => t.album === dimAlbum).map((t) => t.id) : feed.map((t) => t.id);
+  const glow = opened ? crownGlow(candidate) : null;
+  playBtnEl?.classList.toggle('lit', glow === 'play');
+  shuffleBtnEl?.classList.toggle('lit', glow === 'shuffle');
 };
 
 const playingFeedIndex = (): number => {
@@ -242,6 +275,7 @@ export const artistRiverSurface = {
     const el = document.getElementById('artist-river');
     river?.setVisible(true);
     ensureTitle(name).classList.add('on');
+    syncCrown();
     if (fresh && el !== null) {
       el.classList.add('pre');
       void el.offsetWidth;
@@ -342,12 +376,35 @@ export const artistRiverSurface = {
       const name = artistName;
       artistName = null;
       feed = [];
+      syncCrown();
       appBus.emit('artist-river-closed', { artist: name ?? '' });
       window.setTimeout(() => {
         closing = false;
       }, TRANSIT_RETURN_TOTAL);
     }, SINK_MS);
     return true;
+  },
+  // the crown words: dimmed to an album they mean that album; idle, the
+  // whole artist — the queue becomes what you are looking at
+  // (owner ruling 2026-11-30)
+  playAll(): void {
+    if (!opened || feed.length === 0) return;
+    const list = dimAlbum !== null ? feed.filter((t) => t.album === dimAlbum) : feed;
+    if (list.length === 0) return;
+    player.setContext(list, 0);
+    syncCommitted();
+    const idx = playingFeedIndex();
+    river?.glideTo(toEntry(idx >= 0 ? idx : 0), 400);
+  },
+  shuffleAll(): void {
+    if (!opened || feed.length === 0) return;
+    const list = dimAlbum !== null ? feed.filter((t) => t.album === dimAlbum) : feed;
+    if (list.length === 0) return;
+    const cur = player.currentTrack;
+    player.setContext(shuffledAvoidingHead(list, cur?.id ?? null), 0);
+    syncCommitted();
+    const idx = playingFeedIndex();
+    river?.glideTo(toEntry(idx >= 0 ? idx : 0), 400);
   },
   isOpen(): boolean {
     return opened;
@@ -431,6 +488,11 @@ export function initArtistRiverSurface(): void {
 
   appBus.on('track-selected', () => {
     if (opened) syncCommitted();
+    syncGlow();
+  });
+
+  player.bus.on('queueMutated', () => {
+    if (opened) syncGlow();
   });
 
   libraryStore.onChange(() => {
@@ -450,6 +512,7 @@ export function initArtistRiverSurface(): void {
     river?.scrollTo(toEntry(playing >= 0 ? playing : 0));
     if (dimAlbum !== null) applyDim(dimAlbum);
     syncCommitted();
+    syncCrown();
   });
 
   (window as unknown as { __artistRiver?: unknown }).__artistRiver = {
@@ -467,6 +530,10 @@ export function initArtistRiverSurface(): void {
     centerId: () => river?.centerId() ?? null,
     artist: () => artistName,
     title: () => titleEl?.textContent ?? null,
+    playAll: () => artistRiverSurface.playAll(),
+    shuffleAll: () => artistRiverSurface.shuffleAll(),
+    wordsOn: () => titleEl?.querySelector('.world-crown-actions')?.classList.contains('on') ?? false,
+    litWord: () => (playBtnEl?.classList.contains('lit') === true ? 'play' : shuffleBtnEl?.classList.contains('lit') === true ? 'shuffle' : null),
     titles: () => feed.map((t) => t.title),
     ids: () => feed.map((t) => t.id),
     albums: () => feed.map((t) => t.album),

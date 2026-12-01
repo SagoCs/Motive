@@ -268,7 +268,6 @@ function registerIpc(): void {
     const keys: Array<keyof Settings> = [
       'motionPulse',
       'motionLantern',
-      'motionRhythm',
       'hoverPrompts',
       'bezelStars',
       'lyricSize',

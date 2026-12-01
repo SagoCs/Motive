@@ -32,7 +32,6 @@ export interface Settings {
   vaultPath?: string; // the master library folder; empty = not chosen yet
   motionPulse?: boolean;
   motionLantern?: boolean;
-  motionRhythm?: boolean;
   hoverPrompts?: boolean;
   bezelStars?: boolean;
   lyricSize?: LyricSize;

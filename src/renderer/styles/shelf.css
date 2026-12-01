@@ -325,6 +325,15 @@
   opacity: 1;
 }
 
+/* the word must read over quiet ground: the speaking square's own art dims
+   hard while the word stands — the veil and its word keep full strength
+   (owner ruling 2026-11-30); the card wears .speaking beside its veil's own
+   (no :has(): see the summon row in shell.css) */
+.shelf-card.speaking .shelf-face > :not(.shelf-veil) {
+  opacity: 0.13;
+  transition: opacity 420ms var(--ease-drift);
+}
+
 .shelf-veil-word {
   font-family: var(--font-display);
   font-weight: 300;

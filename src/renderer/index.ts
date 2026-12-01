@@ -201,7 +201,10 @@ function boot(): void {
     mark('veil-lift');
     if (veil === null) return;
     veil.classList.add('lifted');
-    window.setTimeout(() => veil.remove(), 1150);
+    window.setTimeout(() => {
+      document.body.classList.remove('welcome-ask');
+      veil.remove();
+    }, 1150);
   };
   appBus.on('session-restored', liftVeil);
   window.setInterval(liftVeil, 600);

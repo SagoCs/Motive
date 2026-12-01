@@ -25,7 +25,10 @@ const BEZEL_H = 52;
 const TIMELINE_H = 62;
 const RULER_LETTERS: string[] = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
 const PROMPT_RISE_MS = 300;
-const SPEAK_WORD_MS = 950;
+// the shared beat: every filing exit — added, already there, or created and
+// added in one breath — holds the same pause before the field fades back to
+// the river (owner ruling 2026-11-30: one rhythm, dialed to 1.2s)
+const FILING_HOLD_MS = 1200;
 const RESUME_MS = 350;
 
 type Lens = 'artists' | 'playlists';
@@ -56,6 +59,7 @@ let litLetters = new Set<string>();
 let rulerKeys = new Map<string, HTMLButtonElement>();
 let filing = false;
 let filingTrack: IndexedTrack | null = null;
+let lensBeforeFiling: Lens | null = null;
 let promptOpen = false;
 let instrumentsWereOff = false;
 let commitPending = false;
@@ -208,6 +212,18 @@ const buildArtistEntries = (): void => {
   if (vaultState() === 'none' && !addScan) artistEntries.push(addMusicEntry());
 };
 
+// the square's second row speaks count and length together (owner ask
+// 2026-11-29); an empty playlist keeps no second row
+const playlistDuration = (resolved: ReturnType<typeof playlistsStore.resolve>): string => {
+  const total = resolved.reduce(
+    (acc, r) => ('track' in r && r.track.durationSec !== null ? acc + r.track.durationSec : acc),
+    0,
+  );
+  if (total <= 0) return '';
+  const mins = Math.round(total / 60);
+  return mins >= 60 ? `${Math.floor(mins / 60)} hr ${mins % 60} min` : mins >= 1 ? `${mins} min` : '<1 min';
+};
+
 const buildPlaylistEntries = (): void => {
   playlistEntries = [];
   playlistTones = new Map();
@@ -218,10 +234,11 @@ const buildPlaylistEntries = (): void => {
     const resolved = playlistsStore.resolve(pl.tracks);
     const first = resolved.find((r): r is { track: IndexedTrack } => 'track' in r);
     const tone = toneOf(first?.track);
+    const dur = playlistDuration(resolved);
     const entry: ShelfEntry = {
       id: `playlist:${pl.id}`,
       name: pl.name,
-      ledger: plural(pl.tracks.length, 'song'),
+      ledger: pl.tracks.length === 0 ? '' : dur !== '' ? `${plural(pl.tracks.length, 'song')} · ${dur}` : plural(pl.tracks.length, 'song'),
       art: first?.track.artFile != null ? mediaUrl(first.track.artFile) : null,
       initial: pl.name.charAt(0).toUpperCase(),
       ref: pl.id,
@@ -564,11 +581,14 @@ const beginFiling = (track: IndexedTrack): boolean => {
   shelf.cancelTransit();
   suspendWorlds();
   floorEl?.classList.add('on');
+  // filing's lens is temporary: the field you came from is remembered and
+  // restored when filing ends — the saved preference is never touched
+  // (owner ruling 2026-11-30: Esc from the river walks home, one stage)
+  lensBeforeFiling = lens;
   if (lens !== 'playlists') {
     lens = 'playlists';
     clearLit();
     applyEntries(shelf.centerIndex());
-    void window.mr.updateSettings({ shelfLens: 'playlists' });
   } else {
     syncRuler();
     syncLit();
@@ -583,13 +603,16 @@ const endFiling = (immediate = false): void => {
     if (!filing) return;
   filing = false;
   filingTrack = null;
-  hideSpeak();
   closePrompt(false);
   shelf?.cancelTransit();
   promptPartIndex = -1;
   floorEl?.classList.remove('on');
   window.setTimeout(() => {
     if (!filing) {
+      // the word and its dim hold through the whole fade-back and release
+      // only once the field is hidden — the un-dim runs off-screen, nothing
+      // pops (owner ruling 2026-11-30: one clock for the exit)
+      hideSpeak();
       shelfRoot?.classList.remove('filing');
       if (instrumentsWereOff) shelfRoot?.classList.add('instruments-off');
       instrumentsWereOff = false;
@@ -601,7 +624,16 @@ const endFiling = (immediate = false): void => {
     if (filing) return;
     commitPending = false;
     buildPlaylistEntries();
-    shelf?.setEntries(currentEntries());
+    const home = lensBeforeFiling;
+    lensBeforeFiling = null;
+    if (home !== null && lens !== home) {
+      lens = home;
+      clearLit();
+      applyEntries(shelf?.centerIndex() ?? 0);
+      syncLensButtons();
+    } else {
+      shelf?.setEntries(currentEntries());
+    }
   }, 870);
   applyVisibility();
   if (resumeTimer !== 0) window.clearTimeout(resumeTimer);
@@ -649,10 +681,10 @@ const commitFile = (entry: ShelfEntry): void => {
     if (!filing) return;
     if (outcome === 'added') {
       showSpeak(entry.id, 'Added', 0);
-      window.setTimeout(() => endFiling(), SPEAK_WORD_MS);
+      window.setTimeout(() => endFiling(), FILING_HOLD_MS);
     } else if (outcome === 'alreadyInPlaylist') {
       showSpeak(entry.id, 'Already there', 0);
-      window.setTimeout(() => endFiling(), SPEAK_WORD_MS);
+      window.setTimeout(() => endFiling(), FILING_HOLD_MS);
     } else {
       endFiling();
     }
@@ -1169,9 +1201,24 @@ const commitPrompt = (): void => {
         finishCreate(pl.id);
         return;
       }
+      // created during filing: file the song, land on the new square, and
+      // speak the one word a square ever speaks — then fade back to the
+      // river on the shared beat (owner ruling 2026-11-30)
       void fileIntoPlaylist(pl.id, track).then(() => {
         closePrompt(false);
-        endFiling();
+        shelf?.cancelTransit();
+        buildPlaylistEntries();
+        const newId = `playlist:${pl.id}`;
+        const newIdx = currentEntries().findIndex((e) => e.id === newId);
+        commitPending = false;
+        if (newIdx < 0) {
+          endFiling();
+          return;
+        }
+        applyEntries(newIdx);
+        highlight(newIdx);
+        showSpeak(newId, 'Added', 0);
+        window.setTimeout(() => endFiling(), FILING_HOLD_MS);
       });
     }, 950);
   });

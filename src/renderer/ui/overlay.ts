@@ -5,9 +5,8 @@ import { fallbackPalette, applyPalette, applyLyricsInk } from '../core/palette';
 import { createTransport } from './transport';
 import { createLyrics, type LyricsState } from './lyrics';
 import type { IndexedTrack, NowPlayingView } from '../../shared/types';
-import { ICON_NOTE, ICON_SIGIL } from './icons';
+import { ICON_CLOSE, ICON_MAXIMIZE, ICON_MINIMIZE, ICON_NOTE, ICON_SIGIL } from './icons';
 import { attachHoverLabel } from './hoverLabels';
-import { Viz } from './viz';
 
 let stageViewHook: ((view: NowPlayingView | null) => void) | null = null;
 let lyricsSyncHook: (() => void) | null = null;
@@ -45,8 +44,27 @@ export function initOverlay(): void {
   const transportHost = document.querySelector<HTMLDivElement>('#overlay-transport');
   if (transportHost) createTransport(transportHost);
 
-  const vizCanvas = document.querySelector<HTMLCanvasElement>('#overlay-viz');
-  if (vizCanvas !== null) new Viz(vizCanvas, overlay);
+  // the window glyphs ride the expanded view: the bezel's own icons, no
+  // boxes, and the hand is answered with a glow around the glyph
+  // (owner ask 2026-11-30)
+  const winRow = document.createElement('div');
+  winRow.id = 'overlay-win';
+  const mkWinBtn = (icon: string, label: string, cls: string, act: () => void): void => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls === '' ? 'overlay-win-btn' : `overlay-win-btn ${cls}`;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = icon;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      act();
+    });
+    winRow.append(b);
+  };
+  mkWinBtn(ICON_MINIMIZE, 'Minimize', 'win-btn', () => window.mr.window.minimize());
+  mkWinBtn(ICON_MAXIMIZE, 'Maximize', 'win-btn', () => window.mr.window.maximize());
+  mkWinBtn(ICON_CLOSE, 'Close', 'win-btn win-close', () => window.mr.window.close());
+  overlay.append(winRow);
 
   const artVeil = document.createElement('div');
   artVeil.id = 'overlay-art-veil';
@@ -193,9 +211,11 @@ export function initOverlay(): void {
       img.alt = '';
       img.src = src;
       artHost.replaceChildren(img);
+      artHost.classList.add('has-art');
       artVeil.style.backgroundImage = `url("${src}")`;
     } else {
       artHost.innerHTML = ICON_SIGIL;
+      artHost.classList.remove('has-art');
       artVeil.style.backgroundImage = '';
     }
     titleEl.textContent = current !== null ? current.title : '';

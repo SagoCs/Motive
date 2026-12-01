@@ -47,6 +47,62 @@ export function queueMoveTrack(from: number, gap: number): void {
   player.moveTrack(from, gap);
 }
 
+// the crown words report the state of the queue, not their own history:
+// an exact match in order lights Play, the same songs in a mixed order
+// light Shuffle, anything else leaves both dark (owner ruling 2026-11-30)
+export type CrownGlow = 'play' | 'shuffle' | null;
+
+export function crownGlow(candidateIds: readonly string[]): CrownGlow {
+  const queue = player.queueIds;
+  if (queue.length === 0 || candidateIds.length === 0 || queue.length !== candidateIds.length) return null;
+  let exact = true;
+  for (let i = 0; i < queue.length; i += 1) {
+    if (queue[i] !== candidateIds[i]) {
+      exact = false;
+      break;
+    }
+  }
+  if (exact) return 'play';
+  const sortedQueue = [...queue].sort().join('\u0001');
+  const sortedCandidate = [...candidateIds].sort().join('\u0001');
+  return sortedQueue === sortedCandidate ? 'shuffle' : null;
+}
+
+// the shared shuffle: a fresh mixed order that never starts on the song
+// already playing — the current song keeps a random seat, just never first
+// (owner law, born on the playlist crown 2026-11-30, now every world's word)
+export function shuffledAvoidingHead(
+  list: readonly IndexedTrack[],
+  avoidId: string | null,
+): IndexedTrack[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const a = out[i];
+    const b = out[j];
+    if (a === undefined || b === undefined) continue;
+    out[i] = b;
+    out[j] = a;
+  }
+  const head = out[0];
+  if (avoidId !== null && head !== undefined && head.id === avoidId && out.length > 1) {
+    const others: number[] = [];
+    for (let i = 1; i < out.length; i += 1) {
+      const t = out[i];
+      if (t !== undefined && t.id !== avoidId) others.push(i);
+    }
+    const pick = others[Math.floor(Math.random() * others.length)];
+    if (pick !== undefined) {
+      const chosen = out[pick];
+      if (chosen !== undefined) {
+        out[0] = chosen;
+        out[pick] = head;
+      }
+    }
+  }
+  return out;
+}
+
 export function fileIntoPlaylist(playlistId: string, track: IndexedTrack): Promise<FileOutcome> {
   return playlistsStore
     .addTrack(playlistId, { trackId: track.id, absPath: track.absPath })

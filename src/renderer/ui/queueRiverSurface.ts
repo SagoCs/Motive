@@ -6,7 +6,6 @@ import { createRiverV2 } from './riverV2';
 import { buildVoidDust } from './starfield';
 import { openNowPlaying } from './overlay';
 import { openSongMenu } from './songMenu';
-import { attachCursorLabel } from './hoverLabels';
 import type { RiverV2Entry, RiverV2Region } from './riverV2';
 import type { IndexedTrack } from '../../shared/types';
 
@@ -52,11 +51,13 @@ const anchorIndex = (): number => {
   return Math.min(Math.max(player.queuePosition, 0), len - 1);
 };
 
-const glideHome = (): void => {
+const glideToCard = (index: number): void => {
   if (river === null) return;
-  const dist = Math.abs(anchorIndex() - river.scrollPosition());
-  river.glideTo(anchorIndex(), Math.max(350, Math.min(650, 700 - dist * 100)));
+  const dist = Math.abs(index - river.scrollPosition());
+  river.glideTo(index, Math.max(350, Math.min(650, 700 - dist * 100)));
 };
+
+const glideHome = (): void => glideToCard(anchorIndex());
 
 const currentRegion = (): RiverV2Region => ({
   x: 0,
@@ -191,10 +192,23 @@ const sync = (follow: boolean): void => {
   syncVoidNote();
 };
 
+// every open lands on the first lit card — the now song, centered (owner
+// ruling 2026-11-30): a quick reopen carries no old reading position
+const land = (): void => {
+  river?.setEntries(displayEntries());
+  river?.scrollTo(anchorIndex());
+  lastAnchor = anchorIndex();
+  syncCommitted();
+  syncTitle();
+  syncClearWord();
+  syncVoidNote();
+};
+
 export const queueRiverSurface = {
   open(): boolean {
     if (closing) {
       closing = false;
+      river?.setDragProxyClosing(false);
       window.clearTimeout(closeTimer);
       const el = document.getElementById('queue-river');
       if (el !== null) {
@@ -205,20 +219,16 @@ export const queueRiverSurface = {
       ensureFloor().classList.add('on');
       seatBetweenInstruments(ensureTitle());
       ensureTitle().classList.add('on');
-      sync(false);
+      land();
+      river?.setVisible(true);
       resetClear();
       return true;
     }
     if (opened) return false;
     opened = true;
+    river?.setDragProxyClosing(false);
     window.clearTimeout(closeTimer);
-    river?.setEntries(displayEntries());
-    river?.scrollTo(anchorIndex());
-    lastAnchor = anchorIndex();
-    syncCommitted();
-    syncTitle();
-    syncClearWord();
-    syncVoidNote();
+    land();
     river?.setVisible(true);
     const el = document.getElementById('queue-river');
     if (el !== null) {
@@ -230,18 +240,13 @@ export const queueRiverSurface = {
     seatBetweenInstruments(ensureTitle());
     ensureTitle().classList.add('on');
     resetClear();
-    // the drag hint rides the cursor while it rests on a draggable card —
-    // only when there is something to reorder (owner ask 2026-10-08)
-    const root = document.getElementById('queue-river');
-    if (root !== null) {
-      attachCursorLabel(root, () => (player.queueTracks.length > 1 ? 'Drag to rearrange the playing order' : null));
-    }
     appBus.emit('queue-river-opened', {});
     return true;
   },
   close(): boolean {
     if (!opened || closing) return false;
     closing = true;
+    river?.setDragProxyClosing(true);
     resetClear();
     ensureFloor().classList.remove('on');
     ensureTitle().classList.remove('on');
@@ -286,7 +291,7 @@ export const queueRiverSurface = {
 export function initQueueRiverSurface(): void {
   if (river !== null) return;
   river = createRiverV2();
-  river.setLayout({ ring: false, smallSetPin: false, reorder: true, plainEnds: true, tableSlots: 64, warmBand: false });
+  river.setLayout({ ring: false, smallSetPin: false, reorder: true, plainEnds: true, edgeScrub: true, tableSlots: 64, warmBand: false });
   river.onHome(() => {
     glideHome();
   });
@@ -304,6 +309,11 @@ export function initQueueRiverSurface(): void {
   river.onEntryReordered((from, gap) => {
     if (!opened) return;
     player.moveTrack(from, gap);
+  });
+  river.onDragEnd((index) => {
+    if (!opened || closing || index < 0) return;
+    if (index < player.queuePosition) glideHome();
+    else glideToCard(index);
   });
   river.mount(currentRegion(), window.devicePixelRatio || 1, 'queue-river');
   river.setVisible(false);

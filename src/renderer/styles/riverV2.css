@@ -11,6 +11,23 @@ body.song-river-active #carousel-content {
   mask-image: linear-gradient(to bottom, transparent 0, #000 var(--rv2-fade, 120px), #000 calc(100% - var(--rv2-fade, 120px)), transparent 100%);
 }
 
+.rv2-drag-layer {
+  position: fixed;
+  z-index: 28;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0.8;
+  transition: opacity 800ms var(--ease-drift);
+}
+
+.rv2-drag-layer-closing {
+  opacity: 0.001;
+}
+
+.rv2-drag-source {
+  opacity: 0 !important;
+}
+
 .rv2-root.on {
   display: block;
 }
@@ -331,20 +348,74 @@ body.song-river-active #carousel-content {
   transition: text-shadow 700ms ease
 }
 
-.world-title-sub {
+/* the crown's extra row (the play and shuffle words) hangs beneath the name
+   on every world's crown and never shifts the name off the shared seat —
+   class-scoped so artist and All Artists crowns get the identical law
+   (owner ask 2026-11-29, generalized 2026-11-30) */
+.world-crown-extra {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.world-crown-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  /* the wider gap (owner ruling 2026-11-30, option C): two instruments,
+     not one clump */
+  gap: 30px;
   margin-top: 7px;
+  opacity: 0;
+  transition: opacity 200ms var(--ease-drift);
+}
+
+.world-crown-actions.on {
+  opacity: 1;
+}
+
+.world-crown-word {
+  appearance: none;
+  border: none;
+  background: none;
   font-family: var(--font-display);
   font-weight: 300;
   font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--moon-bright);
-  opacity: 0;
-  transition: opacity 200ms var(--ease-drift);
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: text-shadow 200ms var(--ease-drift);
+  pointer-events: none;
 }
 
-.world-title-sub.on {
-  opacity: 1;
+/* the words live only while the world stands: a closed crown's hit boxes
+   must never survive over the shelf instruments (lens-thief law, 2026-11-29) */
+#playlist-title.on .world-crown-actions.on .world-crown-word,
+#artist-title.on .world-crown-actions.on .world-crown-word,
+#all-title.on .world-crown-actions.on .world-crown-word {
+  pointer-events: auto;
+}
+
+.world-crown-word:hover {
+  text-shadow:
+    0 0 12px color-mix(in srgb, var(--moon-bright) 80%, transparent),
+    0 0 26px color-mix(in srgb, var(--moon-bright) 45%, transparent);
+}
+
+/* the active word: the settings grammar — the committed choice glows in the
+   song's accent while the queue is still what it made (owner ruling
+   2026-11-30); placed after hover so a lit word stays accent under the hand */
+.world-crown-word.lit {
+  color: var(--acc-a);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--acc-glow) 65%, transparent);
+  transition: color 700ms ease, text-shadow 700ms ease;
 }
 
 #queue-title {
@@ -570,11 +641,36 @@ html.no-bezel-stars .void-dust {
   transition: opacity 180ms ease, color 700ms ease
 }
 
+.rv2-queue-drag-card .rv2-cap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--acc-a) 70%, var(--moon-bright));
+  background: color-mix(in srgb, var(--void-0) 58%, transparent);
+  border-radius: inherit;
+  z-index: 3;
+  transition: opacity 180ms ease, color 700ms ease;
+}
+
 #queue-river .rv2-cap.cap-accent {
   color: color-mix(in srgb, var(--acc-a) 82%, var(--moon-bright));
   transition: opacity 180ms ease, color 700ms ease
 }
 
+.rv2-queue-drag-card .rv2-cap.cap-accent {
+  color: color-mix(in srgb, var(--acc-a) 82%, var(--moon-bright));
+  transition: opacity 180ms ease, color 700ms ease;
+}
+
 #queue-river .rv2-card.rv2-ghost .rv2-cap {
+  display: none;
+}
+
+.rv2-queue-drag-card.rv2-ghost .rv2-cap {
   display: none;
 }

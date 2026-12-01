@@ -140,7 +140,7 @@ function loop(): void {
   if (bandFrame === 0) {
     if (player.playing) {
       settledTicks = 0;
-      if (fx.pulse || fx.rhythm) {
+      if (fx.pulse) {
         const b = player.bands();
         smoothed.bass += (b.bass - smoothed.bass) * BAND_SMOOTH.bass;
         smoothed.mid += (b.mid - smoothed.mid) * BAND_SMOOTH.mid;

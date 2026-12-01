@@ -23,6 +23,7 @@ export interface RiverV2Layout {
   reorder: boolean;
   reorderSpan: { first: number; last: number } | null;
   plainEnds: boolean;
+  edgeScrub?: boolean;
   tableSlots?: number;
   warmBand?: boolean;
 }
@@ -43,8 +44,10 @@ export interface RiverV2Handle {
   onEntryActivated(cb: (id: string) => void): void;
   onEntryContext(cb: (id: string, card: HTMLDivElement) => void): void;
     onEntryReordered(cb: (from: number, gap: number) => void): void;
+    onDragEnd(cb: (index: number) => void): void;
     onSettle(cb: () => void): void;
   setCommitted(id: string | null): void;
+  setDragProxyClosing(closing: boolean): void;
   setDimSpan(first: number, last: number | null, bounds?: boolean): void;
   step(dir: 1 | -1, repeat?: boolean): void;
   stepHold(dir: 1 | -1): void;
@@ -92,15 +95,24 @@ const STEP_CHAIN_MS = 240;
 const STEP_TAP_MS = 420;
 const STEP_HOLD_SPEED = 6;
 const STEP_HOLD_WATCHDOG_MS = 250;
+const WHEEL_NOTCH = 100;
 const WHEEL_GAIN = 2.8;
+// A/B switch for the owner's hand (2026-12-01): false = the wheel as it was
+// before 2026-11-30, a fixed push for every wheel step; true = one notch is
+// exactly one card. One word plus a build flips it; it leaves when ruled.
+const SIZED_FLING = false;
 const WHEEL_MAX = 13000;
 const DECAY = 3.1;
 const CRAWL = 5;
 const SETTLE_VELOCITY = 260;
 const DT_MAX = 50;
 const DRAG_DEAD = 8;
+const WHEEL_QUIET = 140;
+const SETTLE_TIME = Math.round(4000 / DECAY);
+const DRAG_DEAD_ZONE = 0.1;
 const AUTO_SCROLL_SPEED = 3.5;
 const EDGE_SCROLL_PX = 64;
+const EDGE_SCRUB_MAX_SPEED = 16;
 const SETTLE_MS = 480;
 const WARM_DELAY_MS = 250;
 const WARM_BAND_PX = 80;
@@ -143,7 +155,14 @@ let tableSlots = TABLE_MAX;
   let glideDelta = 0;
   let glideStart = 0;
   let glideDuration = 700;
+  let glideEnd = 0;
+  let glideM = 0;
+  let lastFlingAt = 0;
+  let wheelAcc = 0;
+  let fadePx = 110;
+  let yToDist: ((y: number) => number) | null = null;
   let raf = 0;
+  let stepping = false;
   let parked = false;
   let last = 0;
   let shown = false;
@@ -155,21 +174,32 @@ let tableSlots = TABLE_MAX;
   let dimSpan: { first: number; last: number; bounds: boolean } | null = null;
   let reorder = false;
   let reorderSpan: { first: number; last: number } | null = null;
+  let edgeScrub = false;
   let reorderCb: ((from: number, gap: number) => void) | null = null;
+  let dragEndCb: ((index: number) => void) | null = null;
   let settleCb: (() => void) | null = null;
   let settled = true;
   let grab: {
+    id: string;
     index: number;
     pointerY: number;
     ownCenter: number;
     gap: number;
+    slot: number;
     dir: 1 | -1;
     mode: 'drag' | 'settle';
     target: number;
     settleStart: number;
     committed: boolean;
+    anchorTo: number | null;
+    wide: boolean;
   } | null = null;
   let grabAuto = 0;
+  let dragLayer: HTMLDivElement | null = null;
+  let dragWorld: HTMLDivElement | null = null;
+  let dragProxy: HTMLDivElement | null = null;
+  let dragSource: HTMLDivElement | null = null;
+  let dragProxyClosing = false;
   let lastLayoutAt = 0;
   let shiftsAlive = false;
   let ghostAlive = false;
@@ -187,6 +217,78 @@ let tableSlots = TABLE_MAX;
   let warmQueue: HTMLImageElement[] = [];
   const warmedImgs = new WeakSet<HTMLImageElement>();
   let culled: Slab[] = [];
+
+  const clearDragProxy = (): void => {
+    dragSource?.classList.remove('rv2-drag-source');
+    dragLayer?.remove();
+    dragLayer = null;
+    dragWorld = null;
+    dragProxy = null;
+    dragSource = null;
+  };
+
+  const syncDragProxy = (): void => {
+    if (!edgeScrub || grab === null || !shown || parked || world === null) {
+      clearDragProxy();
+      return;
+    }
+    const source = slabs.find((slab) => slab.id === grab?.id)?.el;
+    if (source === undefined) {
+      clearDragProxy();
+      return;
+    }
+    if (dragSource !== source || dragLayer === null || dragWorld === null || dragProxy === null) {
+      clearDragProxy();
+      dragLayer = document.createElement('div');
+      dragLayer.className = dragProxyClosing ? 'rv2-drag-layer rv2-drag-layer-closing' : 'rv2-drag-layer';
+      dragWorld = document.createElement('div');
+      dragWorld.className = 'rv2-world';
+      dragProxy = source.cloneNode(true) as HTMLDivElement;
+      dragProxy.className = source.className.replace(/\srv2-drag-source\b/g, '') + ' rv2-queue-drag-card';
+      dragProxy.setAttribute('aria-hidden', 'true');
+      dragProxy.style.pointerEvents = 'none';
+      dragWorld.append(dragProxy);
+      dragLayer.append(dragWorld);
+      document.body.append(dragLayer);
+      source.classList.add('rv2-drag-source');
+      dragSource = source;
+    }
+    if (dragLayer === null || dragWorld === null || dragProxy === null) return;
+    dragLayer.style.left = `${region.x}px`;
+    dragLayer.style.top = `${region.y}px`;
+    dragLayer.style.width = `${region.width}px`;
+    dragLayer.style.height = `${region.height}px`;
+    dragWorld.style.perspective = world.style.perspective;
+    const className = source.className.replace(/\srv2-drag-source\b/g, '') + ' rv2-queue-drag-card';
+    if (dragProxy.className !== className) dragProxy.className = className;
+    const sourceFullArt = source.querySelector<HTMLImageElement>('.rv2-art-full');
+    const proxyFullArt = dragProxy.querySelector<HTMLImageElement>('.rv2-art-full');
+    if (sourceFullArt !== null && proxyFullArt !== null && proxyFullArt.className !== sourceFullArt.className) {
+      proxyFullArt.className = sourceFullArt.className;
+    }
+    if (dragProxy.style.width !== source.style.width) dragProxy.style.width = source.style.width;
+    if (dragProxy.style.height !== source.style.height) dragProxy.style.height = source.style.height;
+    if (dragProxy.style.left !== source.style.left) dragProxy.style.left = source.style.left;
+    if (dragProxy.style.marginLeft !== source.style.marginLeft) dragProxy.style.marginLeft = source.style.marginLeft;
+    if (dragProxy.style.marginTop !== source.style.marginTop) dragProxy.style.marginTop = source.style.marginTop;
+    if (dragProxy.style.transform !== source.style.transform) dragProxy.style.transform = source.style.transform;
+    if (dragProxy.style.opacity !== source.style.opacity) dragProxy.style.opacity = source.style.opacity;
+    if (dragProxy.style.zIndex !== source.style.zIndex) dragProxy.style.zIndex = source.style.zIndex;
+    if (dragProxy.style.visibility !== source.style.visibility) dragProxy.style.visibility = source.style.visibility;
+  };
+
+  const edgeScrubSpeed = (localY: number): number => {
+    const band = Math.min(180, Math.max(EDGE_SCROLL_PX, region.height * 0.22));
+    if (localY < band) {
+      const depth = clamp((band - localY) / band, 0, 1);
+      return -1.5 - (EDGE_SCRUB_MAX_SPEED - 1.5) * depth * depth;
+    }
+    if (localY > region.height - band) {
+      const depth = clamp((localY - (region.height - band)) / band, 0, 1);
+      return 1.5 + (EDGE_SCRUB_MAX_SPEED - 1.5) * depth * depth;
+    }
+    return 0;
+  };
 
   const maxIndex = (): number => Math.max(0, slabs.length - 1);
 
@@ -274,35 +376,32 @@ let tableSlots = TABLE_MAX;
     const seamWindow = Math.min(0.45, count * 0.15);
     shiftsAlive = false;
     ghostAlive = false;
+    const yAbsAt = (dAbs: number): number =>
+      depthAt(depthTable, dAbs) + (depthAt(depthTableFlat, dAbs) - depthAt(depthTable, dAbs)) * (1 - deep);
+    // how many cards from the anchor a spot on screen lies: the depth table
+    // read backwards (the drop target is read through it, so it outlives layout)
+    const distAtY = (y: number): number => {
+      const side = Math.sign(y - centerY) || 1;
+      const want = Math.abs(y - centerY) / ySquash;
+      let lo = 0;
+      let hi = (depthTable.length - 1) * TABLE_STEP;
+      for (let i = 0; i < 16; i++) {
+        const mid = (lo + hi) / 2;
+        if (yAbsAt(mid) < want) lo = mid;
+        else hi = mid;
+      }
+      return (side * (lo + hi)) / 2 / remap;
+    };
+    yToDist = distAtY;
+    // the held card wears the look of the spot it is over, read straight from
+    // its distance to the center line — never from slab order: a ring's first
+    // slab is not its top card, and order-reading collapsed the card to nothing
     const depthAtY = (y: number): { scale: number; tilt: number; op: number } => {
-      const first = slabs[0];
-      const last = slabs[slabs.length - 1];
-      const second = slabs[1];
-      const prev = slabs[slabs.length - 2];
-      if (first === undefined || last === undefined || second === undefined || prev === undefined) {
-        return { scale: 1, tilt: 0, op: 1 };
-      }
-      let pIdx = first.index;
-      if (y <= first.pureY) {
-        pIdx = first.index - (first.pureY - y) / Math.max(1, second.pureY - first.pureY);
-      } else if (y >= last.pureY) {
-        pIdx = last.index + (y - last.pureY) / Math.max(1, last.pureY - prev.pureY);
-      } else {
-        for (let i = 0; i < slabs.length - 1; i++) {
-          const a = slabs[i];
-          const b = slabs[i + 1];
-          if (a === undefined || b === undefined) break;
-          if (y >= a.pureY && y <= b.pureY) {
-            pIdx = a.index + (y - a.pureY) / Math.max(1, b.pureY - a.pureY);
-            break;
-          }
-        }
-      }
-      const dist = pIdx - anchor;
-      const side = Math.sign(dist) || 1;
-      const dAbs = Math.abs(dist) * remap;
-      const yAbs = depthAt(depthTable, dAbs) + (depthAt(depthTableFlat, dAbs) - depthAt(depthTable, dAbs)) * (1 - deep);
-      const n = Math.min(1, yAbs / fadeRange);
+      if (slabs.length < 2) return { scale: 1, tilt: 0, op: 1 };
+      const side = Math.sign(y - centerY) || 1;
+      const want = Math.abs(y - centerY) / ySquash;
+      const n = Math.min(1, want / fadeRange);
+      const dist = distAtY(y);
       return {
         scale: (1 - effCurve * n * n) * (1 + lensAmt * Math.exp(-dist * dist * lensQ)),
         tilt: -side * tiltMax * Math.pow(n, 1.5) * tiltBlend,
@@ -315,7 +414,7 @@ let tableSlots = TABLE_MAX;
       let target = 0;
       if (g !== null && slab.index !== g.index) {
         if (wrappedNow) {
-          const relC = (((g.gap - g.index) % count) + count) % count;
+          const relC = g.wide && g.dir > 0 ? count : (((g.gap - g.index) % count) + count) % count;
           const rel = (((slab.index - g.index) % count) + count) % count;
           if (relC !== 0) {
             if (g.dir > 0) target = rel >= 1 && rel < relC ? -1 : 0;
@@ -354,10 +453,12 @@ let tableSlots = TABLE_MAX;
         y = Math.round(holdY / pxStep) * pxStep;
         scale = d.scale * lift;
         tilt = d.tilt;
-        opacity = settling ? 1 - (1 - d.op) * eased : 1;
+        opacity = settling ? (1 - (1 - d.op) * eased) * (slab.ghost ? 1 - 0.82 * slab.ghostMix : 1) : 1;
         zIdx = 90;
       }
-      const vis = n >= 1 || slab.hidden ? 'hidden' : 'visible';
+      // the card in the hand is never hidden, however far its own seat has
+      // drifted while the list scrolled under the hand
+      const vis = (n >= 1 && !(grab !== null && slab.index === grab.index)) || slab.hidden ? 'hidden' : 'visible';
       if (vis !== slab.lastVis) {
         slab.lastVis = vis;
         slab.el.style.visibility = vis;
@@ -381,23 +482,46 @@ let tableSlots = TABLE_MAX;
         slab.el.style.zIndex = String(zIdx);
       }
     }
+    syncDragProxy();
   };
 
   const updateGrab = (): void => {
     if (grab === null || grab.mode !== 'drag') return;
     const g = grab;
-    let count = 0;
-    for (const slab of slabs) {
-      if (slab.index === g.index) continue;
-      if (slab.pureY <= g.pointerY) count++;
-    }
-    const below = g.pointerY > g.ownCenter;
-    g.dir = below ? 1 : -1;
+    const n = slabs.length;
+    // the hole is the slot nearest the pointer, so the held card always sits
+    // inside the hole it will drop into. Slots are read from the cards' own
+    // rest positions, never from a guess about which card is on top: that
+    // guess was wrong by one whenever the list rested a hair off a card.
+    const base = anchorOf();
+    let place = base + (yToDist !== null ? yToDist(g.pointerY) : g.slot - base);
     if (wrapped()) {
-      const n = slabs.length;
-      const anchorSlot = ((Math.round(position) % n) + n) % n;
-      const firstIdx = (anchorSlot + Math.ceil(n / 2)) % n;
-      let circ = (firstIdx + count + (below ? 1 : 0)) % n;
+      // a ring's two edges are one seam: the hole stays on the edge the pointer
+      // is on and never leaps to the card shown at the opposite edge
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const slab of slabs) {
+        const d = wrapDist(slab.index - base, n);
+        if (d < lo) lo = d;
+        if (d > hi) hi = d;
+      }
+      place = clamp(place, base + lo, base + hi);
+    }
+    let slot = Math.round(place);
+    if (slot === g.slot + 1 && place < g.slot + 0.5 + DRAG_DEAD_ZONE) slot = g.slot;
+    else if (slot === g.slot - 1 && place > g.slot - 0.5 - DRAG_DEAD_ZONE) slot = g.slot;
+    // the card travels the way the hole last moved: the one rule that still
+    // holds while the list scrolls under the hand and the card's own seat goes
+    // round the ring and reappears at the other edge of the screen
+    const stepBy = ((slot - g.slot) % n + n) % n;
+    if (stepBy !== 0) g.dir = stepBy * 2 <= n ? 1 : -1;
+    if (g.wide) slot = g.slot;
+    const here = ((slot % n) + n) % n;
+    const beside = g.dir > 0 ? (g.index - 1 + n) % n : (g.index + 1) % n;
+    if (!g.wide && wrapped() && n > 2 && stepBy !== 0 && here === beside) g.wide = true;
+    g.slot = slot;
+    if (wrapped()) {
+      let circ = g.dir > 0 ? (here + 1) % n : here;
       if (reorderSpan !== null) {
         const arcLen = reorderSpan.last + 1 - reorderSpan.first;
         const off = (((circ - reorderSpan.first) % n) + n) % n;
@@ -406,32 +530,176 @@ let tableSlots = TABLE_MAX;
       g.gap = circ;
       return;
     }
-    let gap = count + (below ? 1 : 0);
+    const target = clamp(slot, 0, maxIndex());
     const lo = reorderSpan !== null ? reorderSpan.first : 0;
     const hi = reorderSpan !== null ? reorderSpan.last + 1 : slabs.length;
-    g.gap = clamp(gap, lo, hi);
+    g.gap = clamp(target > g.index ? target + 1 : target, lo, hi);
   };
 
-  const beginGlide = (index: number, durationMs = 0): void => {
-    let target = index;
-    const fence = dimFence();
-    if (wrapped()) target = position + wrapDist(index - position, slabs.length);
-    else if (fence !== null) target = clamp(index, fence.first, fence.last);
-    else target = clamp(index, 0, maxIndex());
+  // the glide itself: toward one spot, counted from where the list stands now
+  const startGlide = (target: number, durationMs: number, startSpeed: number): void => {
     const from = position;
     const delta = target - from;
     if (delta === 0) return;
     glideFrom = from;
     glideDelta = delta;
+    glideEnd = target;
     glideStart = performance.now();
     glideDuration = durationMs > 0 ? durationMs : Math.max(700, Math.min(3000, Math.abs(delta) / 0.9));
+    // how fast the list already is when the glide takes over, in run-lengths:
+    // 0 is a start from a standstill, 3 is a stop under one constant brake
+    glideM = startSpeed * delta > 0 ? (startSpeed * glideDuration) / 1000 / delta : 0;
     gliding = true;
     velocity = 0;
     wake();
   };
 
+  // a glide asked for by card: on a ring it takes the short way round, which
+  // is right for a card that was chosen
+  const beginGlide = (index: number, durationMs = 0, startSpeed = 0): void => {
+    let target = index;
+    const fence = dimFence();
+    if (wrapped()) target = position + wrapDist(index - position, slabs.length);
+    else if (fence !== null) target = clamp(index, fence.first, fence.last);
+    else target = clamp(index, 0, maxIndex());
+    startGlide(target, durationMs, startSpeed);
+  };
+
+  // the glide's path over its run (0 to 1). A standstill start keeps the house
+  // drift; a moving start keeps the list's own speed, so it only ever slows.
+  const glideCurve = (s: number): number => {
+    const m = glideM;
+    if (m <= 0) return 1 - Math.pow(1 - s, 4);
+    if (m >= 3) return 1 - Math.pow(1 - s, m);
+    return m * s + (3 - 2 * m) * s * s + (m - 2) * s * s * s;
+  };
+  const glideSlope = (s: number): number => {
+    const m = glideM;
+    if (m <= 0) return 4 * Math.pow(1 - s, 3);
+    if (m >= 3) return m * Math.pow(1 - s, m - 1);
+    return m + 2 * (3 - 2 * m) * s + 3 * (m - 2) * s * s;
+  };
+  // the list's speed right now, in pixels per second, while a glide carries it
+  const glideVelocity = (): number =>
+    gliding ? (glideDelta * glideSlope(clamp((performance.now() - glideStart) / glideDuration, 0, 1)) * 1000 * slotH) / glideDuration : 0;
+
+  // nothing rests between cards: wherever a fling or a drop leaves the list,
+  // it eases onto the nearest card
+  const restOnCard = (): void => {
+    if (gliding || velocity !== 0 || holdDir !== 0) return;
+    if (grab !== null && grab.committed && grab.anchorTo !== null) return;
+    let target = clampPos(Math.round(position));
+    const g = grab;
+    if (wrapped() && g !== null && g.mode === 'settle') {
+      // a dropped card rests on the edge it was dropped on: where the two edges
+      // of a ring meet, the nearer card can be the one at the opposite edge
+      const n = slabs.length;
+      const side = Math.sign(wrapDist(g.target - position, n));
+      if (side !== 0 && Math.sign(wrapDist(g.target - target, n)) !== side) {
+        target = Math.floor(position) + Math.ceil(position) - target;
+      }
+    }
+    const travel = Math.abs(target - position);
+    if (travel < 1e-6) {
+      position = target;
+      return;
+    }
+    beginGlide(target, clamp(travel * 900, 260, SETTLE_TIME));
+  };
+
+  // a fling never dies between cards and never turns back: where it would have
+  // stopped picks the card, and a card the list has already passed is no candidate
+  const settleFling = (frameMs: number): void => {
+    const heading = Math.abs(velocity) < CRAWL ? 0 : Math.sign(velocity);
+    let target = Math.round(position + velocity / (DECAY * slotH));
+    if (heading > 0 && target < position) target = Math.floor(position) + 1;
+    else if (heading < 0 && target > position) target = Math.ceil(position) - 1;
+    const rest = clampPos(target);
+    const travel = Math.abs(rest - position);
+    const speed = velocity / slotH;
+    // the glide begins at the speed the list has, so the hand-over is one
+    // motion: its length is the time that speed needs to stop over the travel
+    // under one even brake (twice the travel over the speed)
+    const duration = heading === 0 ? clamp(travel * 900, 260, SETTLE_TIME) : clamp((2 * travel) / Math.abs(speed) * 1000, 120, SETTLE_TIME);
+    velocity = 0;
+    // the card is already counted the way the spin was going, so the glide
+    // starts straight toward it: the short way round a ring is the way back
+    // for a long spin on a short ring, and a spin never turns back
+    startGlide(rest, duration, speed);
+    if (!gliding) return;
+    // the frame that hands over still moves, and the glide's clock starts
+    // where that frame did: the hand-over costs no frame
+    glideStart = performance.now() - frameMs;
+    position = glideFrom + glideDelta * glideCurve(clamp(frameMs / glideDuration, 0, 1));
+    if (Math.abs(glideEnd - position) * slotH * dpr < 0.5) {
+      position = glideEnd;
+      gliding = false;
+    }
+  };
+
+  // a ring can be written starting anywhere: pick the start that leaves every
+  // other card on the slot it already has, so a drop never turns the ring
+  const anchorAfterMove = (from: number, to: number): number => {
+    const n = slabs.length;
+    const a = (((position % n) + n) % n);
+    const movedTo = (index: number): number =>
+      from < to ? (index > from && index <= to ? index - 1 : index) : from > to ? (index >= to && index < from ? index + 1 : index) : index;
+    // judge each card by where the parting is taking it, not by how far its
+    // slide has got: the drop lands the whole picture the hole promised
+    const g = grab;
+    const relC = g !== null && g.wide && g.dir > 0 ? n : g !== null ? (((g.gap - g.index) % n) + n) % n : 0;
+    const dir = g !== null ? g.dir : 1;
+    const aim = (index: number): number => {
+      const rel = (((index - from) % n) + n) % n;
+      if (relC === 0) return 0;
+      return dir > 0 ? (rel >= 1 && rel < relC ? -1 : 0) : rel >= relC ? 1 : 0;
+    };
+    let best = a;
+    let bestMiss = Infinity;
+    for (const cand of [a, a - 1, a + 1]) {
+      let miss = 0;
+      for (const slab of slabs) {
+        if (slab.index === from) continue;
+        miss += Math.abs(wrapDist(movedTo(slab.index) - cand, n) - wrapDist(slab.index - a + aim(slab.index), n));
+      }
+      if (miss < bestMiss - 1e-6) {
+        bestMiss = miss;
+        best = cand;
+      }
+    }
+    return position - a + best;
+  };
+
+  const slotOf = (index: number): number => {
+    const base = anchorOf();
+    return wrapped() ? base + wrapDist(index - base, slabs.length) : index;
+  };
+
+  // the last card to step aside: the one seated next to the held card's own
+  // seat, on the far side of a full turn
+  const besideCard = (): Slab | undefined => {
+    const g = grab;
+    if (g === null) return undefined;
+    const n = slabs.length;
+    return slabs.find((s) => s.index === (g.dir > 0 ? g.index - 1 + n : g.index + 1) % n);
+  };
+
+  // one turn is all a ring holds: once that last card has stepped aside, every
+  // other card stands one slot off its seat, which is exactly the picture of
+  // nobody stepping aside with the list one card on — so turn the list that one
+  // card and let the hole be the held card's own seat again
+  const foldRing = (): void => {
+    const g = grab;
+    if (g === null || !g.wide) return;
+    g.wide = false;
+    position += g.dir;
+    for (const slab of slabs) slab.shift = 0;
+    g.slot += g.dir;
+  };
+
   const wake = (): void => {
-    if (!shown || parked || raf !== 0) return;
+    // a frame already running books the next one itself when there is motion
+    if (!shown || parked || raf !== 0 || stepping) return;
     cancelWarm();
     settled = false;
     last = 0;
@@ -441,7 +709,9 @@ let tableSlots = TABLE_MAX;
 
   const step = (ts: number): void => {
     raf = 0;
-    const dtMs = last === 0 ? 16 : Math.min(DT_MAX, ts - last);
+    stepping = true;
+    const fresh = last === 0;
+    const dtMs = fresh ? 16 : Math.min(DT_MAX, ts - last);
     last = ts;
     const dt = dtMs / 1000;
     if (slabs.length > 0) {
@@ -453,19 +723,28 @@ let tableSlots = TABLE_MAX;
           position += holdDir * STEP_HOLD_SPEED * dt;
         }
       } else if (gliding) {
-        const t = Math.min(1, (ts - glideStart) / glideDuration);
-        position = glideFrom + glideDelta * (1 - Math.pow(1 - t, 4));
-        if (t >= 1) {
+        const t = clamp((ts - glideStart) / glideDuration, 0, 1);
+        position = glideFrom + glideDelta * glideCurve(t);
+        // a glide ends on the frame of its last visible step: once under half a
+        // device pixel is left there is nothing more to draw, so it rests here
+        // instead of creeping on whole pixels after it already looks still
+        if (t >= 1 || Math.abs(glideEnd - position) * slotH * dpr < 0.5) {
           gliding = false;
           velocity = 0;
+          position = glideEnd;
           const arrived = glideArrivedCb;
           glideArrivedCb = null;
           arrived?.();
         }
       } else if (velocity !== 0) {
-        velocity *= Math.exp(-DECAY * dt);
-        if (Math.abs(velocity) < CRAWL) velocity = 0;
-        position += (velocity * dt) / slotH;
+        if (performance.now() - lastFlingAt > WHEEL_QUIET) settleFling(dtMs);
+        else {
+          // the first frame after an impulse covers the time that really passed
+          // since it, whatever the screen's refresh
+          const d = fresh ? clamp((performance.now() - lastFlingAt) / 1000, 0, DT_MAX / 1000) : dt;
+          velocity *= Math.exp(-DECAY * d);
+          position += (velocity * d) / slotH;
+        }
       }
       if (!wrapped()) {
         const fence = dimFence();
@@ -477,14 +756,28 @@ let tableSlots = TABLE_MAX;
           if ((position <= lo && velocity < 0) || (position >= hi && velocity > 0)) velocity = 0;
         }
       }
-      if (grab !== null && grabAuto !== 0 && grab.mode === 'drag') position += grabAuto * AUTO_SCROLL_SPEED * dt;
+      if (grab !== null && grabAuto !== 0 && grab.mode === 'drag') {
+        const speed = edgeScrub ? grabAuto : grabAuto * AUTO_SCROLL_SPEED;
+        position = clampPos(position + speed * dt);
+      }
+      const held = grab;
+      if (held !== null && held.mode === 'drag' && held.wide) {
+        const beside = besideCard();
+        if (beside !== undefined && Math.abs(beside.shift + held.dir) < 0.02) foldRing();
+      }
+      if (grab === null || grab.mode === 'settle') restOnCard();
       if (grab !== null && grab.mode === 'settle') {
         const g = grab;
-        if (g.committed && performance.now() - g.settleStart > SETTLE_MS + 900) grab = null;
+        if (performance.now() - g.settleStart > SETTLE_MS + (g.committed ? 900 : 120)) {
+          grab = null;
+          grabAuto = 0;
+          clearDragProxy();
+        }
       }
       layout();
       if (grab !== null) updateGrab();
     }
+    stepping = false;
     const moving = holdDir !== 0 || gliding || velocity !== 0 || grab !== null || shiftsAlive || ghostAlive;
     const calm = holdDir === 0 && !gliding && grab === null && Math.abs(velocity) <= SETTLE_VELOCITY && !shiftsAlive;
     if (moving) {
@@ -523,7 +816,8 @@ let tableSlots = TABLE_MAX;
     root.style.top = `${region.y}px`;
     root.style.width = `${region.width}px`;
     root.style.height = `${region.height}px`;
-    root.style.setProperty('--rv2-fade', `${Math.round(region.height * 0.16)}px`);
+    fadePx = Math.round(region.height * 0.16);
+    root.style.setProperty('--rv2-fade', `${fadePx}px`);
     world.style.perspective = `${Math.round(Math.max(MIN_PERSPECTIVE, region.height * (1.3 - 0.45 * depth)))}px`;
     const buildTable = (c: number): number[] => {
       const table: number[] = [0];
@@ -654,6 +948,7 @@ let tableSlots = TABLE_MAX;
       if (first !== undefined && lastSample !== undefined && lastSample.t > first.t) {
         velocity = clamp(((first.y - lastSample.y) / (lastSample.t - first.t)) * 1000, -WHEEL_MAX, WHEEL_MAX);
       }
+      lastFlingAt = performance.now();
       wake();
     };
     const cancel = (): void => {
@@ -668,6 +963,11 @@ let tableSlots = TABLE_MAX;
     el.addEventListener('pointerup', finish);
     el.addEventListener('pointercancel', cancel);
   };
+
+  // the card in the hand stops at the edge of the river's fade and waits
+  // there, fully visible, while the list scrolls on under the hand (owner
+  // ruling 2026-11-30, the simple way)
+  const holdClamp = (y: number): number => clamp(y, fadePx + cardH * 0.56, region.height - fadePx - cardH * 0.56);
 
   const beginCardDrag = (event: PointerEvent, el: HTMLDivElement, index: number, onTap: () => void): void => {
     if (!shown || event.button !== 0) return;
@@ -690,28 +990,38 @@ let tableSlots = TABLE_MAX;
         const tap = !active;
         grab = null;
         grabAuto = 0;
+        clearDragProxy();
         if (tap) onTap();
         layout();
         return;
       }
       const g = grab;
+      grabAuto = 0;
       const n = slabs.length;
+      if (g.wide) foldRing();
       const rel = wrapped() ? ((((g.gap - g.index) % n) + n) % n) : -1;
       const moved = rel >= 0 ? rel !== 0 && rel !== 1 : g.gap !== g.index && g.gap !== g.index + 1;
       if (!moved) {
-        grab = null;
+        // nothing to commit: the card glides home instead of jumping there
         grabAuto = 0;
-        layout();
+        g.mode = 'settle';
+        g.target = g.index;
+        g.settleStart = performance.now();
+        g.committed = false;
+        dragEndCb?.(g.index);
+        wake();
         return;
       }
       if (rel >= 0 && g.gap === 0 && g.dir > 0) g.gap = n;
       g.mode = 'settle';
       g.target = g.gap > g.index ? g.gap - 1 : g.gap;
+      // the held card keeps its old seat until the saved order holds the new
+      // one (setEntries hands it over), so the field does not flicker at the drop
+      g.anchorTo = wrapped() ? anchorAfterMove(g.index, g.target) : null;
       g.settleStart = performance.now();
       g.committed = true;
       reorderCb?.(g.index, g.gap);
-      g.index = g.target;
-      g.gap = g.index;
+      dragEndCb?.(g.target);
       wake();
     };
     const onMove = (move: PointerEvent): void => {
@@ -724,11 +1034,20 @@ let tableSlots = TABLE_MAX;
         glideArrivedCb = null;
         velocity = 0;
         holdDir = 0;
-        grab = { index, pointerY: move.clientY - region.y, ownCenter: 0, gap: index, dir: 1, mode: 'drag', target: index, settleStart: 0, committed: false };
+        grab = { id: el.dataset.id ?? '', index, pointerY: move.clientY - region.y, ownCenter: 0, gap: index, slot: slotOf(index), dir: dy > 0 ? 1 : -1, mode: 'drag', target: index, settleStart: 0, committed: false, anchorTo: null, wide: false };
       }
       if (grab === null) return;
-      grab.pointerY = move.clientY - region.y;
-      grabAuto = move.clientY < region.y + EDGE_SCROLL_PX ? -1 : move.clientY > region.y + region.height - EDGE_SCROLL_PX ? 1 : 0;
+      const localY = move.clientY - region.y;
+      grab.pointerY = edgeScrub
+        ? clamp(localY, cardH / 2, region.height - cardH / 2)
+        : holdClamp(localY);
+      grabAuto = edgeScrub
+        ? edgeScrubSpeed(localY)
+        : move.clientY < region.y + EDGE_SCROLL_PX
+          ? -1
+          : move.clientY > region.y + region.height - EDGE_SCROLL_PX
+            ? 1
+            : 0;
       wake();
       layout();
       updateGrab();
@@ -738,8 +1057,14 @@ let tableSlots = TABLE_MAX;
     };
     const cancel = (): void => {
       if (active) {
+        const gone = grab;
+        if (gone !== null && gone.wide) foldRing();
         grab = null;
         grabAuto = 0;
+        clearDragProxy();
+        dragEndCb?.(gone?.index ?? -1);
+        restOnCard();
+        wake();
       }
       detach();
     };
@@ -849,14 +1174,36 @@ let tableSlots = TABLE_MAX;
       root.addEventListener(
       'wheel',
       (event) => {
-        if (!shown || grab !== null) return;
-        event.preventDefault();
-        gliding = false;
-        glideArrivedCb = null;
-        holdDir = 0;
-        settled = false;
-        velocity = clamp(velocity - event.deltaY * WHEEL_GAIN, -WHEEL_MAX, WHEEL_MAX);
-        wake();
+          if (!shown || grab !== null) return;
+          event.preventDefault();
+          let push = -event.deltaY * WHEEL_GAIN;
+          if (SIZED_FLING) {
+            // one notch is exactly one card (owner ruling 2026-11-30): the
+            // wheel's steps are counted up to a whole notch, and a notch adds
+            // just the speed that coasts one slot under the decay — so any
+            // number of notches travels that many cards and rests on one. A
+            // fraction of a notch waits for the rest of it
+            const turn = Math.sign(event.deltaY);
+            if (turn !== Math.sign(wheelAcc)) wheelAcc = 0;
+            wheelAcc += event.deltaY;
+            let notches = 0;
+            while (Math.abs(wheelAcc) >= WHEEL_NOTCH) {
+              wheelAcc -= turn * WHEEL_NOTCH;
+              notches += 1;
+            }
+            if (notches === 0) return;
+            push = -turn * notches * DECAY * slotH;
+          }
+          // a turn that lands during a glide adds to the speed the list already
+          // has, instead of throwing it away and starting over
+          const carry = gliding ? glideVelocity() : velocity;
+          gliding = false;
+          glideArrivedCb = null;
+          holdDir = 0;
+          settled = false;
+          velocity = clamp(carry + push, -WHEEL_MAX, WHEEL_MAX);
+          lastFlingAt = performance.now();
+          wake();
       },
       { passive: false },
     );
@@ -881,6 +1228,7 @@ let tableSlots = TABLE_MAX;
 
   const applyGhostState = (slab: Slab, entry: RiverV2Entry): void => {
     const ghost = entry.ghost === true;
+    if (ghost && grab !== null && grab.mode === 'settle' && grab.committed && grab.id === slab.id) slab.ghostMix = 1;
     slab.ghost = ghost;
     slab.sig = sigOf(entry);
     slab.el.classList.toggle('rv2-ghost', ghost);
@@ -967,30 +1315,31 @@ let tableSlots = TABLE_MAX;
       let commitMoved = false;
       if (slabs.length > 0 && !wrapped()) {
         const newPos = typeof anchor === 'number' ? clamp(anchor, 0, Math.max(0, entries.length - 1)) : position;
-        const fresh = new Map<string, number>();
-        entries.forEach((entry, i) => fresh.set(entry.id, i));
-        const grabbing = grab !== null && grab.mode === 'settle';
-        let grabbedId: string | null = null;
-        if (grabbing && grab !== null) {
-          const gSlab = slabs.find((s) => s.index === grab?.index);
-          if (gSlab !== undefined) grabbedId = gSlab.id;
-        }
-        for (const slab of slabs) {
-          const next = fresh.get(slab.id);
-          if (next === undefined) continue;
-          if (slab.id === grabbedId) {
-            slab.shift = 0;
-            continue;
+        // only a visible field keeps its cards where they were and slides them
+        // home; a hidden one is being dressed for its next reveal, and a
+        // carried-over offset would sit frozen on it (its loop wakes on input)
+        if (shown) {
+          const fresh = new Map<string, number>();
+          entries.forEach((entry, i) => fresh.set(entry.id, i));
+          const grabbedId = grab !== null && grab.mode === 'settle' ? grab.id : null;
+          for (const slab of slabs) {
+            const next = fresh.get(slab.id);
+            if (next === undefined) continue;
+            if (slab.id === grabbedId) {
+              slab.shift = 0;
+              continue;
+            }
+            const oldDist = slab.index - position + slab.shift;
+            slab.shift = oldDist - (next - newPos);
+            if (Math.abs(slab.shift) > 0.001) commitMoved = true;
           }
-          const oldDist = slab.index - position + slab.shift;
-          slab.shift = oldDist - (next - newPos);
-          if (Math.abs(slab.shift) > 0.001) commitMoved = true;
         }
         if (typeof anchor === 'number') position = newPos;
       }
       if (!(grab !== null && grab.mode === 'settle' && grab.committed)) {
         grab = null;
         grabAuto = 0;
+        clearDragProxy();
       }
       if (slabs.length === 0 && entries.length > 0) position = 0;
       const byId = new Map<string, Slab>();
@@ -1045,11 +1394,23 @@ let tableSlots = TABLE_MAX;
         });
       }
       position = wrapped() ? (((position % slabs.length) + slabs.length) % slabs.length) : clamp(position, 0, maxIndex());
+      const g = grab;
+      if (g !== null && g.mode === 'settle' && g.committed && g.target !== g.index && entries[g.target]?.id === g.id) {
+        // the saved order now holds the move: the held card takes its new seat,
+        // and on a ring the list takes the start that leaves every other card still
+        if (wrapped() && g.anchorTo !== null) position = g.anchorTo;
+        g.index = g.target;
+        g.gap = g.target;
+        g.anchorTo = null;
+      }
       derive();
       if (commitMoved) wake();
       scheduleWarm();
     },
     scrollTo(index: number): void {
+      // while a drop is settling the list belongs to the drop: a surface echoing
+      // the place it read before a reload must not pull the list back
+      if (grab !== null && grab.mode === 'settle') return;
       gliding = false;
       glideArrivedCb = null;
       velocity = 0;
@@ -1072,6 +1433,7 @@ let tableSlots = TABLE_MAX;
       if (typeof partial.reorder === 'boolean') reorder = partial.reorder;
       if (partial.reorderSpan !== undefined) reorderSpan = partial.reorderSpan;
       if (typeof partial.plainEnds === 'boolean') plainEnds = partial.plainEnds;
+      if (typeof partial.edgeScrub === 'boolean') edgeScrub = partial.edgeScrub;
       if (typeof partial.tableSlots === 'number') tableSlots = clamp(Math.round(partial.tableSlots), TABLE_MAX, 512);
       if (typeof partial.warmBand === 'boolean') warmEnabled = partial.warmBand;
       derive();
@@ -1081,6 +1443,7 @@ let tableSlots = TABLE_MAX;
     },
     park(): void {
       parked = true;
+      clearDragProxy();
       cancelWarm();
       if (raf !== 0) {
         window.cancelAnimationFrame(raf);
@@ -1109,6 +1472,7 @@ let tableSlots = TABLE_MAX;
       root?.classList.toggle('on', next);
       if (!next) root?.classList.remove('moving');
       if (!next) {
+        dragProxyClosing = false;
         cancelWarm();
         window.cancelAnimationFrame(raf);
         raf = 0;
@@ -1117,10 +1481,16 @@ let tableSlots = TABLE_MAX;
         glideArrivedCb = null;
         grab = null;
         grabAuto = 0;
+        clearDragProxy();
+        for (const slab of slabs) slab.shift = 0;
         last = 0;
       } else {
         scheduleWarm();
       }
+    },
+    setDragProxyClosing(closing: boolean): void {
+      dragProxyClosing = closing;
+      dragLayer?.classList.toggle('rv2-drag-layer-closing', closing);
     },
     onHome(cb: () => void): void {
       homeCb = cb;
@@ -1133,6 +1503,9 @@ let tableSlots = TABLE_MAX;
     },
     onEntryReordered(cb: (from: number, gap: number) => void): void {
       reorderCb = cb;
+    },
+    onDragEnd(cb: (index: number) => void): void {
+      dragEndCb = cb;
     },
     onSettle(cb: () => void): void {
       settleCb = cb;
@@ -1184,6 +1557,7 @@ let tableSlots = TABLE_MAX;
     },
     destroy(): void {
       cancelWarm();
+      clearDragProxy();
       culled = [];
       window.cancelAnimationFrame(raf);
       root?.remove();

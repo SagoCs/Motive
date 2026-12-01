@@ -58,6 +58,7 @@ const evaluate = (): void => {
   }
   holding = true;
   veil.classList.add('ask');
+  document.body.classList.add('welcome-ask');
   bindWelcomeDom(veil);
 };
 

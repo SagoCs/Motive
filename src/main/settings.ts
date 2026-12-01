@@ -40,7 +40,6 @@ export function getSettings(): Settings {
     vaultPath,
     motionPulse: loaded.motionPulse ?? true,
     motionLantern: loaded.motionLantern ?? true,
-    motionRhythm: loaded.motionRhythm ?? true,
     // the boot-read path once dropped a whole family of fields (owner report
     // 2026-10-10: the saved lens never survived a restart); the optionals
     // pass through — absence means the app's default

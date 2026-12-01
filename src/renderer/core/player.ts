@@ -131,6 +131,10 @@ export class PlayerService {
     return this.queueIndex;
   }
 
+  get queueIds(): string[] {
+    return this.queue.map((t) => t.id);
+  }
+
   hasNext(): boolean {
     return this.queueIndex >= 0 && this.queueIndex < this.queue.length - 1;
   }
@@ -546,6 +550,8 @@ export const player = new PlayerService();
 (window as unknown as Record<string, unknown>).__player = {
   playing: () => player.playing,
   currentId: () => player.currentTrack?.id ?? null,
+  queueIds: () => player.queueIds,
+  queueIndex: () => player.queueIndexAt,
   audioVolume: () => player.volume,
   setVolume: (v: number) => player.setVolume(v),
   pause: () => player.pause(),

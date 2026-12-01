@@ -2,8 +2,8 @@ import { appBus } from '../core/appBus';
 import { mediaUrl, player } from '../core/player';
 import { deriveRowWash } from '../core/palette';
 import { playlistsStore } from '../core/playlistsStore';
+import { crownGlow, shuffledAvoidingHead } from '../core/songActions';
 import { seatBetweenInstruments, thumbOf } from '../core/dom';
-import { attachCursorLabel } from './hoverLabels';
 import { buildVoidDust } from './starfield';
 import { openSongMenu } from './songMenu';
 import { openNowPlaying } from './overlay';
@@ -21,6 +21,8 @@ let river: ReturnType<typeof createRiverV2> | null = null;
 let floor: HTMLDivElement | null = null;
 let note: HTMLDivElement | null = null;
 let titleEl: HTMLDivElement | null = null;
+let playBtnEl: HTMLButtonElement | null = null;
+let shuffleBtnEl: HTMLButtonElement | null = null;
 let floorTimer = 0;
 let opened = false;
 let closing = false;
@@ -92,14 +94,35 @@ const ensureFloor = (): HTMLDivElement => {
 };
 
 // the world crown: the playlist's name under the bezel, dressed exactly like
-// the artist title (owner ask 2026-10-10)
+// the artist title (owner ask 2026-10-10); the play and shuffle words hang
+// one clean step beneath it, never shifting the name (owner ask 2026-11-29)
 const ensureTitle = (name: string): HTMLDivElement => {
   if (titleEl === null) {
     const node = document.createElement('div');
     node.id = 'playlist-title';
     const nameEl = document.createElement('div');
     nameEl.className = 'world-title-name';
-    node.append(nameEl);
+    const actions = document.createElement('div');
+    actions.className = 'world-crown-actions';
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'world-crown-word';
+    playBtn.textContent = 'Play';
+    const shuffleBtn = document.createElement('button');
+    shuffleBtn.type = 'button';
+    shuffleBtn.className = 'world-crown-word';
+    shuffleBtn.textContent = 'Shuffle';
+    actions.append(playBtn, shuffleBtn);
+    actions.addEventListener('pointerdown', (e) => e.stopPropagation());
+    actions.addEventListener('click', (e) => e.stopPropagation());
+    playBtn.addEventListener('click', () => playlistRiverSurface.playAll());
+    shuffleBtn.addEventListener('click', () => playlistRiverSurface.shuffleAll());
+    playBtnEl = playBtn;
+    shuffleBtnEl = shuffleBtn;
+    const extra = document.createElement('div');
+    extra.className = 'world-crown-extra';
+    extra.append(actions);
+    node.append(nameEl, extra);
     document.body.append(node);
     titleEl = node;
   }
@@ -107,6 +130,20 @@ const ensureTitle = (name: string): HTMLDivElement => {
   if (nameEl !== null) nameEl.textContent = name;
   seatBetweenInstruments(titleEl);
   return titleEl;
+};
+
+const syncCrown = (): void => {
+  if (titleEl === null) return;
+  titleEl.querySelector('.world-crown-actions')?.classList.toggle('on', opened && items.length > 0);
+  syncGlow();
+};
+
+// the words report what the queue is: an exact match in order lights Play,
+// the same songs mixed light Shuffle, anything else leaves both dark
+const syncGlow = (): void => {
+  const glow = opened ? crownGlow(tracks.map((t) => t.id)) : null;
+  playBtnEl?.classList.toggle('lit', glow === 'play');
+  shuffleBtnEl?.classList.toggle('lit', glow === 'shuffle');
 };
 
 const playingIdx = (): number => {
@@ -126,6 +163,7 @@ const load = (id: string): boolean => {
   playlistId = id;
   playlistName = pl.name;
   note?.classList.toggle('on', items.length === 0);
+  syncCrown();
   river?.setEntries(entriesFrom(items));
   return true;
 };
@@ -153,6 +191,7 @@ export const playlistRiverSurface = {
     closing = false;
     const title = ensureTitle(playlistName ?? '');
     title.classList.add('on');
+    syncCrown();
     const el = document.getElementById('playlist-river');
     river?.setVisible(true);
     if (fresh && el !== null) {
@@ -189,6 +228,7 @@ export const playlistRiverSurface = {
       playlistId = null;
       playlistName = null;
       tracks = [];
+      syncCrown();
       appBus.emit('playlist-river-closed', { playlistId: id ?? '' });
       window.setTimeout(() => {
         closing = false;
@@ -225,6 +265,19 @@ export const playlistRiverSurface = {
     player.setContext(tracks, idx);
     syncCommitted();
     river?.glideTo(idx, 400);
+  },
+  playAll(): void {
+    if (tracks.length === 0) return;
+    player.setContext(tracks, 0);
+    syncCommitted();
+    river?.glideTo(0, 400);
+  },
+  shuffleAll(): void {
+    if (tracks.length === 0) return;
+    const cur = player.currentTrack;
+    player.setContext(shuffledAvoidingHead(tracks, cur?.id ?? null), 0);
+    syncCommitted();
+    river?.glideTo(playingIdx(), 400);
   },
   arrowStep(dir: 1 | -1, repeat = false): void {
     if (!opened) return;
@@ -271,11 +324,6 @@ export function initPlaylistRiverSurface(): void {
   noteEl.append(main);
   document.getElementById('playlist-river')?.append(noteEl);
   note = noteEl;
-  // the same drag hint the queue wears — playlists reorder by drag too
-  const plRoot = document.getElementById('playlist-river');
-  if (plRoot !== null) {
-    attachCursorLabel(plRoot, () => (items.length > 1 ? 'Drag to rearrange the order' : null));
-  }
 
   window.addEventListener('resize', () => {
     river?.setRegion(currentRegion(), window.devicePixelRatio || 1);
@@ -283,6 +331,10 @@ export function initPlaylistRiverSurface(): void {
 
   appBus.on('track-selected', () => {
     if (opened) syncCommitted();
+  });
+
+  player.bus.on('queueMutated', () => {
+    if (opened) syncGlow();
   });
 
   playlistsStore.onChange(() => {
@@ -294,7 +346,10 @@ export function initPlaylistRiverSurface(): void {
       return;
     }
     if (!load(playlistId)) return;
-    if (titleEl !== null) ensureTitle(playlistName ?? '');
+    if (titleEl !== null) {
+      ensureTitle(playlistName ?? '');
+      syncCrown();
+    }
     river?.scrollTo(pos);
     syncCommitted();
   });
@@ -310,5 +365,10 @@ export function initPlaylistRiverSurface(): void {
     scroll: () => river?.scrollPosition() ?? 0,
     centerId: () => river?.centerId() ?? null,
     closeCalls: () => closeCalls,
+    wordsOn: () => titleEl?.querySelector('.world-crown-actions')?.classList.contains('on') ?? false,
+    wordTexts: () => [...(titleEl?.querySelectorAll('.world-crown-word') ?? [])].map((w) => w.textContent ?? ''),
+    playAll: () => playlistRiverSurface.playAll(),
+    shuffleAll: () => playlistRiverSurface.shuffleAll(),
+    playTrack: (id: string) => playlistRiverSurface.playTrack(id),
   };
 }
