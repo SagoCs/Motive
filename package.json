@@ -42,7 +42,6 @@
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.0.0",
     "@fontsource/sora": "^5.3.0",
-    "motiverevival": "file:../local-package",
     "music-metadata": "^11.15.0"
   },
   "devDependencies": {
