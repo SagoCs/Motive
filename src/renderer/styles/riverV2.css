@@ -325,9 +325,7 @@ body.song-river-active #carousel-content {
   content: ' — ';
 }
 
-#artist-title,
-#playlist-title,
-#all-title {
+#world-title {
   position: fixed;
   left: 50%;
   top: 91px;
@@ -340,9 +338,7 @@ body.song-river-active #carousel-content {
   transition: opacity 200ms var(--ease-drift);
 }
 
-#artist-title.on,
-#playlist-title.on,
-#all-title.on {
+#world-title.on {
   opacity: 1;
 }
 
@@ -404,30 +400,25 @@ body.song-river-active #carousel-content {
   pointer-events: none;
 }
 
-#artist-title .world-title-name,
-#playlist-title .world-title-name {
+#world-title .world-title-name {
   font-size: 14px;
   line-height: 1;
   letter-spacing: 0.05em;
 }
 
-#artist-title .world-crown-actions,
-#playlist-title .world-crown-actions {
+#world-title .world-crown-actions {
   gap: 26px;
   margin-top: 0;
 }
 
-#artist-title .world-crown-word,
-#playlist-title .world-crown-word {
+#world-title .world-crown-word {
   letter-spacing: 0.22em;
   padding: 6px 2px;
 }
 
 /* the words live only while the world stands: a closed crown's hit boxes
    must never survive over the shelf instruments (lens-thief law, 2026-11-29) */
-#playlist-title.on .world-crown-actions.on .world-crown-word,
-#artist-title.on .world-crown-actions.on .world-crown-word,
-#all-title.on .world-crown-actions.on .world-crown-word {
+#world-title.on .world-crown-actions.on .world-crown-word {
   pointer-events: auto;
 }
 

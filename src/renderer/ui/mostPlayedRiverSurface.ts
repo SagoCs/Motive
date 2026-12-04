@@ -3,7 +3,8 @@ import { mediaUrl, player } from '../core/player';
 import { deriveRowWash } from '../core/palette';
 import { mostPlayed } from '../core/mostPlayed';
 import { crownGlow, shuffledAvoidingHead } from '../core/songActions';
-import { seatCrownOnShelf, thumbOf } from '../core/dom';
+import { thumbOf } from '../core/dom';
+import { worldCrown } from './worldCrown';
 import { buildVoidDust } from './starfield';
 import { openSongMenu } from './songMenu';
 import { openNowPlaying } from './overlay';
@@ -20,9 +21,6 @@ const WORLD_SIZE = 25;
 
 let river: ReturnType<typeof createRiverV2> | null = null;
 let floor: HTMLDivElement | null = null;
-let titleEl: HTMLDivElement | null = null;
-let playBtnEl: HTMLButtonElement | null = null;
-let shuffleBtnEl: HTMLButtonElement | null = null;
 let floorTimer = 0;
 let opened = false;
 let closing = false;
@@ -63,52 +61,14 @@ const ensureFloor = (): HTMLDivElement => {
   return node;
 };
 
-const ensureTitle = (): HTMLDivElement => {
-  if (titleEl === null) {
-    const node = document.createElement('div');
-    node.id = 'most-played-title';
-    const nameEl = document.createElement('div');
-    nameEl.className = 'world-title-name';
-    const actions = document.createElement('div');
-    actions.className = 'world-crown-actions';
-    const playBtn = document.createElement('button');
-    playBtn.type = 'button';
-    playBtn.className = 'world-crown-word';
-    playBtn.textContent = 'Play';
-    const shuffleBtn = document.createElement('button');
-    shuffleBtn.type = 'button';
-    shuffleBtn.className = 'world-crown-word';
-    shuffleBtn.textContent = 'Shuffle';
-    actions.append(playBtn, shuffleBtn);
-    actions.addEventListener('pointerdown', (e) => e.stopPropagation());
-    actions.addEventListener('click', (e) => e.stopPropagation());
-    playBtn.addEventListener('click', () => mostPlayedRiverSurface.playAll());
-    shuffleBtn.addEventListener('click', () => mostPlayedRiverSurface.shuffleAll());
-    playBtnEl = playBtn;
-    shuffleBtnEl = shuffleBtn;
-    const extra = document.createElement('div');
-    extra.className = 'world-crown-extra';
-    extra.append(actions);
-    node.append(nameEl, extra);
-    document.body.append(node);
-    titleEl = node;
-  }
-  const nameEl = titleEl.querySelector<HTMLDivElement>('.world-title-name');
-  if (nameEl !== null) nameEl.textContent = 'In Orbit';
-  seatCrownOnShelf(titleEl);
-  return titleEl;
-};
-
 const syncCrown = (): void => {
-  if (titleEl === null) return;
-  titleEl.querySelector('.world-crown-actions')?.classList.toggle('on', opened && tracks.length > 0);
+  worldCrown.setActionsVisible(opened && tracks.length > 0);
   syncGlow();
 };
 
 const syncGlow = (): void => {
   const glow = opened ? crownGlow(tracks.map((t) => t.id)) : null;
-  playBtnEl?.classList.toggle('lit', glow === 'play');
-  shuffleBtnEl?.classList.toggle('lit', glow === 'shuffle');
+  worldCrown.setGlow(glow);
 };
 
 const playingIdx = (): number => {
@@ -142,7 +102,7 @@ export const mostPlayedRiverSurface = {
     syncCommitted();
     opened = true;
     closing = false;
-    ensureTitle().classList.add('on');
+    worldCrown.open({ name: 'In Orbit', onPlay: () => mostPlayedRiverSurface.playAll(), onShuffle: () => mostPlayedRiverSurface.shuffleAll() });
     syncCrown();
     const el = document.getElementById('most-played-river');
     river?.setVisible(true);
@@ -168,7 +128,7 @@ export const mostPlayedRiverSurface = {
       floorTimer = 0;
     }
     floor?.classList.remove('on');
-    titleEl?.classList.remove('on');
+    worldCrown.close();
     document.getElementById('most-played-river')?.classList.add('sinking');
     window.setTimeout(() => {
       river?.setVisible(false);

@@ -20,6 +20,7 @@ import { artistRiverSurface } from './artistRiverSurface';
 import { playlistRiverSurface } from './playlistRiverSurface';
 import { mostPlayedRiverSurface } from './mostPlayedRiverSurface';
 import { mostPlayed } from '../core/mostPlayed';
+import { cachedMosaicFace, mosaicFace } from '../core/mosaicFace';
 import { queueRiverSurface } from './queueRiverSurface';
 import type { ShelfEntry, ShelfRegion } from './shelf';
 import type { IndexedTrack, LibraryResult } from '../../shared/types';
@@ -234,6 +235,8 @@ const playlistDuration = (resolved: ReturnType<typeof playlistsStore.resolve>): 
 const buildPlaylistEntries = (): void => {
   playlistEntries = [];
   playlistTones = new Map();
+  const faceJobs: Promise<void>[] = [];
+  let facesReady = false;
   const playlists = [...playlistsStore.list()].sort(
     (a, b) => letterBucket(a.name) - letterBucket(b.name) || byName(a.name, b.name),
   );
@@ -252,16 +255,25 @@ const buildPlaylistEntries = (): void => {
     };
     playlistEntries.push(entry);
     playlistTones.set(entry.id, tone);
+    const tracks = resolved.flatMap((r) => ('track' in r ? [r.track] : []));
+    faceJobs.push(
+      mosaicFace(tracks).then((face) => {
+        if (face.url === null) return;
+        const seat = playlistEntries.find((e) => e.id === entry.id);
+        if (seat === undefined || seat.art === face.url) return;
+        seat.art = face.url;
+        facesReady = true;
+      }),
+    );
   }
-  const top = mostPlayed.top(25);
+  const top = mostPlayed.top(25).map((i) => i.track);
   if (top.length > 0) {
-    const faceKey = top.slice(0, 4).map((i) => i.track.id).join('|');
-    const cached = mostPlayed.cachedFace();
+    const cachedFace = cachedMosaicFace(top);
     const entry: ShelfEntry = {
       id: SHELF_MOST_PLAYED_ID,
       name: 'In Orbit',
       ledger: 'Your top songs',
-      art: cached.key === faceKey ? cached.url : null,
+      art: cachedFace?.url ?? null,
       initial: '',
     };
     let at = playlistEntries.length;
@@ -272,16 +284,16 @@ const buildPlaylistEntries = (): void => {
       }
     }
     playlistEntries.splice(at, 0, entry);
-    playlistTones.set(SHELF_MOST_PLAYED_ID, toneOf(top[0]?.track));
-    if (cached.key !== faceKey) {
-      void mostPlayed.face(top).then((url) => {
-        if (url === null) return;
+    playlistTones.set(SHELF_MOST_PLAYED_ID, toneOf(top[0]));
+    faceJobs.push(
+      mosaicFace(top).then((face) => {
+        if (face.url === null) return;
         const seat = playlistEntries.find((e) => e.id === SHELF_MOST_PLAYED_ID);
-        if (seat === undefined || seat.art !== null) return;
-        seat.art = url;
-        if (!filing && lens === 'playlists') applyEntries();
-      });
-    }
+        if (seat === undefined || seat.art === face.url) return;
+        seat.art = face.url;
+        facesReady = true;
+      }),
+    );
   }
   playlistEntries.push({
     id: PLUS_ID,
@@ -290,6 +302,11 @@ const buildPlaylistEntries = (): void => {
     art: null,
     initial: '+',
   });
+  if (faceJobs.length > 0) {
+    void Promise.all(faceJobs).then(() => {
+      if (facesReady && !filing && lens === 'playlists') applyEntries();
+    });
+  }
 };
 
 const currentEntries = (): ShelfEntry[] => {
@@ -588,16 +605,21 @@ const suspendWorlds = (): void => {
     hide('most-played-river-floor');
   }
   hide('queue-title');
-  hide('all-title');
+  if (
+    playlistRiverSurface.isOpen() ||
+    artistRiverSurface.isOpen() ||
+    allArtistsSurface.isOpen() ||
+    mostPlayedRiverSurface.isOpen()
+  ) {
+    hide('world-title');
+  }
   if (playlistRiverSurface.isOpen()) {
     hide('playlist-river');
     hide('playlist-river-floor');
-    hide('playlist-title');
   }
   if (artistRiverSurface.isOpen()) {
     hide('artist-river');
     hide('artist-river-floor');
-    hide('artist-title');
   }
   if (allArtistsSurface.isOpen()) {
     hide('all-river');

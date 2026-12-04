@@ -2,6 +2,7 @@ import { appBus } from '../core/appBus';
 import { libraryStore } from '../core/libraryStore';
 import { mediaUrl, player } from '../core/player';
 import { seatBetweenInstruments, thumbOf } from '../core/dom';
+import { worldCrown } from './worldCrown';
 import { crownGlow, shuffledAvoidingHead } from '../core/songActions';
 import { createRiverV2 } from './riverV2';
 import { openNowPlaying } from './overlay';
@@ -19,9 +20,6 @@ const PINNED_SMALL_CARDS = 5;
 
 let river: ReturnType<typeof createRiverV2> | null = null;
 let floor: HTMLDivElement | null = null;
-let titleEl: HTMLDivElement | null = null;
-let playBtnEl: HTMLButtonElement | null = null;
-let shuffleBtnEl: HTMLButtonElement | null = null;
 let floorTimer = 0;
 let opened = false;
 let closing = false;
@@ -96,47 +94,8 @@ const syncCommitted = (): void => {
   river?.setCommitted(cur !== null && feed.some((t) => t.id === cur.id) ? cur.id : null);
 };
 
-// the All Artists crown: the name on the shared seat, the play and shuffle
-// words beneath meaning the whole library in the river's own order
-// (owner ruling 2026-11-30); an empty library keeps no words
-const ensureTitle = (): HTMLDivElement => {
-  if (titleEl === null) {
-    const node = document.createElement('div');
-    node.id = 'all-title';
-    const nameEl = document.createElement('div');
-    nameEl.className = 'world-title-name';
-    const actions = document.createElement('div');
-    actions.className = 'world-crown-actions';
-    const playBtn = document.createElement('button');
-    playBtn.type = 'button';
-    playBtn.className = 'world-crown-word';
-    playBtn.textContent = 'Play';
-    const shuffleBtn = document.createElement('button');
-    shuffleBtn.type = 'button';
-    shuffleBtn.className = 'world-crown-word';
-    shuffleBtn.textContent = 'Shuffle';
-    actions.append(playBtn, shuffleBtn);
-    actions.addEventListener('pointerdown', (e) => e.stopPropagation());
-    actions.addEventListener('click', (e) => e.stopPropagation());
-    playBtn.addEventListener('click', () => allArtistsSurface.playAll());
-    shuffleBtn.addEventListener('click', () => allArtistsSurface.shuffleAll());
-    playBtnEl = playBtn;
-    shuffleBtnEl = shuffleBtn;
-    const extra = document.createElement('div');
-    extra.className = 'world-crown-extra';
-    extra.append(actions);
-    node.append(nameEl, extra);
-    document.body.append(node);
-    titleEl = node;
-  }
-  const nameEl = titleEl.querySelector<HTMLDivElement>('.world-title-name');
-  if (nameEl !== null) nameEl.textContent = 'All artists';
-  seatBetweenInstruments(titleEl);
-  return titleEl;
-};
-
 const syncCrown = (): void => {
-  titleEl?.querySelector('.world-crown-actions')?.classList.toggle('on', opened && feed.length > 0);
+  worldCrown.setActionsVisible(opened && feed.length > 0);
   syncGlow();
 };
 
@@ -144,8 +103,7 @@ const syncCrown = (): void => {
 // whether the queue still is exactly that
 const syncGlow = (): void => {
   const glow = opened ? crownGlow(feed.map((t) => t.id)) : null;
-  playBtnEl?.classList.toggle('lit', glow === 'play');
-  shuffleBtnEl?.classList.toggle('lit', glow === 'shuffle');
+  worldCrown.setGlow(glow);
 };
 
 const ensureFloor = (): HTMLDivElement => {
@@ -182,7 +140,7 @@ export const allArtistsSurface = {
     closing = false;
     const el = document.getElementById('all-river');
     river?.setVisible(true);
-    ensureTitle().classList.add('on');
+    worldCrown.open({ name: 'All artists', onPlay: () => allArtistsSurface.playAll(), onShuffle: () => allArtistsSurface.shuffleAll(), seat: seatBetweenInstruments });
     syncCrown();
     if (fresh && el !== null) {
       el.classList.add('pre');
@@ -237,7 +195,7 @@ export const allArtistsSurface = {
       floorTimer = 0;
     }
     floor?.classList.remove('on');
-    titleEl?.classList.remove('on');
+    worldCrown.close();
     document.getElementById('all-river')?.classList.add('sinking');
     window.setTimeout(() => {
       river?.setVisible(false);
@@ -357,6 +315,6 @@ export function initAllArtistsSurface(): void {
     playingId: () => player.currentTrack?.id ?? null,
     playAll: () => allArtistsSurface.playAll(),
     shuffleAll: () => allArtistsSurface.shuffleAll(),
-    wordsOn: () => titleEl?.querySelector('.world-crown-actions')?.classList.contains('on') ?? false,
+    wordsOn: () => worldCrown.wordsOn(),
   };
 }
