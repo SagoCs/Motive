@@ -91,3 +91,16 @@ export function seatBetweenInstruments(el: HTMLElement): void {
   if (rulerRect.height === 0 && lensRect.height === 0) return;
   el.style.top = `${(rulerRect.bottom + lensRect.top) / 2}px`;
 }
+
+export function seatCrownOnShelf(el: HTMLElement): void {
+  const ruler = document.getElementById('shelf-ruler');
+  const lens = document.getElementById('shelf-lens');
+  const extra = el.querySelector<HTMLElement>('.world-crown-extra');
+  if (ruler === null || lens === null || extra === null) return;
+  const rulerRect = ruler.getBoundingClientRect();
+  const lensRect = lens.getBoundingClientRect();
+  if (rulerRect.height === 0 || lensRect.height === 0) return;
+  el.style.top = `${(rulerRect.top + rulerRect.bottom) / 2}px`;
+  const titleRect = el.getBoundingClientRect();
+  extra.style.top = `${lensRect.top - titleRect.top}px`;
+}

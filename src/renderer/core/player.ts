@@ -46,6 +46,7 @@ export class PlayerService {
   private analyserNode: AnalyserNode | null = null;
   private freqData: Uint8Array | null = null;
   private timeData: Uint8Array | null = null;
+  private floatData: Float32Array | null = null;
 
   constructor() {
     this.audio = new Audio();
@@ -484,6 +485,13 @@ export class PlayerService {
     return this.freqData;
   }
 
+  floatSpectrum(): { data: Float32Array; binHz: number } | null {
+    const analyser = this.ensureGraph();
+    if (analyser === null || this.floatData === null) return null;
+    analyser.getFloatFrequencyData(this.floatData as Float32Array<ArrayBuffer>);
+    return { data: this.floatData, binHz: analyser.context.sampleRate / analyser.fftSize };
+  }
+
   waveform(): Uint8Array | null {
     const analyser = this.ensureGraph();
     if (analyser === null || this.freqData === null) return null;
@@ -497,14 +505,15 @@ export class PlayerService {
       const ctx = new AudioContext();
       const source = ctx.createMediaElementSource(this.audio);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.6;
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.35;
       source.connect(analyser);
       analyser.connect(ctx.destination);
       this.audioCtx = ctx;
       this.analyserNode = analyser;
       this.freqData = new Uint8Array(analyser.frequencyBinCount);
       this.timeData = new Uint8Array(analyser.frequencyBinCount);
+      this.floatData = new Float32Array(analyser.frequencyBinCount);
       void ctx.resume();
     } catch {
       this.analyserNode = null;

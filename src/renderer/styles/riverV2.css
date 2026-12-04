@@ -49,7 +49,8 @@ body.song-river-active #carousel-content {
   transition: opacity 360ms var(--ease-drift);
 }
 
-#playlist-river {
+#playlist-river,
+#most-played-river {
   z-index: 26;
   transition: opacity 360ms var(--ease-drift);
 }
@@ -63,6 +64,7 @@ body.song-river-active #carousel-content {
 #artist-river.pre,
 #all-river.pre,
 #playlist-river.pre,
+#most-played-river.pre,
 #queue-river.pre {
   opacity: 0.001;
   pointer-events: none;
@@ -77,6 +79,9 @@ body.song-river-active #carousel-content {
 #playlist-river.pre,
 #playlist-river.pre .rv2-card,
 #playlist-river.pre .rv2-void,
+#most-played-river.pre,
+#most-played-river.pre .rv2-card,
+#most-played-river.pre .rv2-void,
 #queue-river.pre,
 #queue-river.pre .rv2-card,
 #queue-river.pre .rv2-void {
@@ -86,14 +91,17 @@ body.song-river-active #carousel-content {
 #artist-river.sinking .rv2-card,
 #all-river.sinking .rv2-card,
 #playlist-river.sinking .rv2-card,
-#playlist-river.sinking .playlist-void-note {
+#most-played-river.sinking .rv2-card,
+#playlist-river.sinking .playlist-void-note,
+#most-played-river.sinking .playlist-void-note {
   opacity: 0 !important;
   transition: opacity 220ms var(--ease-drift);
 }
 
 #artist-river-floor,
 #all-river-floor,
-#playlist-river-floor {
+#playlist-river-floor,
+#most-played-river-floor {
   position: fixed;
   inset: 0;
   z-index: 25;
@@ -108,7 +116,8 @@ body.song-river-active #carousel-content {
 
 #artist-river-floor.on,
 #all-river-floor.on,
-#playlist-river-floor.on {
+#playlist-river-floor.on,
+#most-played-river-floor.on {
   opacity: 1;
   visibility: visible;
   transition: opacity 280ms var(--ease-drift);
@@ -393,6 +402,25 @@ body.song-river-active #carousel-content {
   cursor: pointer;
   transition: text-shadow 200ms var(--ease-drift);
   pointer-events: none;
+}
+
+#artist-title .world-title-name,
+#playlist-title .world-title-name {
+  font-size: 14px;
+  line-height: 1;
+  letter-spacing: 0.05em;
+}
+
+#artist-title .world-crown-actions,
+#playlist-title .world-crown-actions {
+  gap: 26px;
+  margin-top: 0;
+}
+
+#artist-title .world-crown-word,
+#playlist-title .world-crown-word {
+  letter-spacing: 0.22em;
+  padding: 6px 2px;
 }
 
 /* the words live only while the world stands: a closed crown's hit boxes

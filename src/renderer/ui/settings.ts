@@ -38,7 +38,7 @@ export function initSettingsPanel(onLibraryChanged: () => void): void {
 
   const flag = (value: boolean | undefined): string => (value !== false ? 'on' : 'off');
   const onOff = (
-    key: 'motionPulse' | 'motionLantern' | 'timelineLyrics' | 'hoverPrompts' | 'bezelStars',
+    key: 'motionWave' | 'motionLantern' | 'timelineLyrics' | 'hoverPrompts' | 'bezelStars',
   ) => ({
     value: (): string => flag(latest?.[key]),
     activate: (): void => save({ [key]: latest?.[key] === false }),
@@ -46,11 +46,11 @@ export function initSettingsPanel(onLibraryChanged: () => void): void {
 
   const motionDefs: SettingDef[] = [
     {
-      id: 'set-motion-pulse',
-      label: 'Ambient pulse',
-      description: 'Expanded songs have audio-reactive backgrounds',
+      id: 'set-motion-wave',
+      label: 'Music visualizer',
+      description: 'Toggle the visualizer in fullscreen mode',
       type: 'toggle',
-      ...onOff('motionPulse'),
+      ...onOff('motionWave'),
     },
     {
       id: 'set-motion-cursor',
@@ -62,14 +62,14 @@ export function initSettingsPanel(onLibraryChanged: () => void): void {
     {
       id: 'set-hover-prompts',
       label: 'Hover prompts',
-      description: 'The bare words beside controls when you rest on them',
+      description: 'Hide or show hints beside certain buttons and controls',
       type: 'toggle',
       ...onOff('hoverPrompts'),
     },
     {
       id: 'set-bezel-stars',
       label: 'Bezel stars',
-      description: 'The drifting stars in the top bezel',
+      description: 'Enable decorative stars in the top bezel',
       type: 'toggle',
       ...onOff('bezelStars'),
     },

@@ -3,7 +3,7 @@ import type { IndexedTrack } from '../../shared/types';
 
 export interface AppEventMap {
   'track-selected': { track: IndexedTrack };
-  'motion-flags': { lantern: boolean };
+  'motion-flags': { lantern: boolean; wave: boolean };
   'reveal-playing': Record<string, never>;
   'song-menu-opened': { row: HTMLElement | null };
   'song-menu-closed': Record<string, never>;
@@ -15,6 +15,8 @@ export interface AppEventMap {
   'artist-river-closed': { artist: string };
   'playlist-river-opened': { playlistId: string };
   'playlist-river-closed': { playlistId: string };
+  'most-played-opened': Record<string, never>;
+  'most-played-closed': Record<string, never>;
   'queue-river-opened': Record<string, never>;
   'queue-river-closed': Record<string, never>;
   'all-river-opened': Record<string, never>;

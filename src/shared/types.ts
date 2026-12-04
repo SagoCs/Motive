@@ -31,6 +31,7 @@ export interface Settings {
   musicDirs: string[]; // DERIVED from vaultPath; never persisted
   vaultPath?: string; // the master library folder; empty = not chosen yet
   motionPulse?: boolean;
+  motionWave?: boolean;
   motionLantern?: boolean;
   hoverPrompts?: boolean;
   bezelStars?: boolean;

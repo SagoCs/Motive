@@ -3,7 +3,7 @@ import { libraryStore } from '../core/libraryStore';
 import { mediaUrl, player } from '../core/player';
 import { primaryOf } from '../core/searchIndex';
 import { deriveRowWash } from '../core/palette';
-import { seatBetweenInstruments, thumbOf } from '../core/dom';
+import { seatCrownOnShelf, thumbOf } from '../core/dom';
 import { crownGlow, shuffledAvoidingHead } from '../core/songActions';
 import { createRiverV2 } from './riverV2';
 import { buildVoidDust } from './starfield';
@@ -203,7 +203,7 @@ const ensureTitle = (name: string): HTMLDivElement => {
   }
   const nameEl = titleEl.querySelector<HTMLDivElement>('.world-title-name');
   if (nameEl !== null) nameEl.textContent = name;
-  seatBetweenInstruments(titleEl);
+  seatCrownOnShelf(titleEl);
   return titleEl;
 };
 

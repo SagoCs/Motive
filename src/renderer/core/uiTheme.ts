@@ -1,4 +1,4 @@
-import { deriveAccent, deriveHorizon } from './palette';
+import { deriveAccent, deriveHorizon, deriveStage } from './palette';
 
 type AccentSet = { a: string; b: string; g: string };
 
@@ -8,6 +8,9 @@ const MELT_MS = 700;
 
 let base: AccentSet | null = null;
 let horizonBase: AccentSet = deriveHorizon(null);
+let stageBase: string = deriveStage(null);
+let selection: { set: AccentSet; floor: AccentSet; stage: string } | null = null;
+let fullscreenLocked = false;
 let inkFrom: Ink | null = null;
 let inkTo: Ink | null = null;
 let inkStart = -1;
@@ -105,7 +108,7 @@ const currentInk = (): Ink | null => {
   return mixInk(inkFrom, inkTo, bezierEase(t));
 };
 
-function apply(set: AccentSet, floor: AccentSet): void {
+function apply(set: AccentSet, floor: AccentSet, stage: string): void {
   const style = document.documentElement.style;
   style.setProperty('--acc-a', set.a);
   style.setProperty('--acc-b', set.b);
@@ -117,6 +120,7 @@ function apply(set: AccentSet, floor: AccentSet): void {
   style.setProperty('--hz-a', floor.a);
   style.setProperty('--hz-b', floor.b);
   style.setProperty('--hz-glow', floor.g);
+  style.setProperty('--stage', stage);
   const to = parseInk(set.a);
   if (to !== null && set.a !== inkTargetRaw) {
     const from = currentInk();
@@ -137,19 +141,34 @@ export const uiTheme = {
   setBase(palette: readonly string[] | null, weights?: readonly number[]): void {
     base = deriveAccent(palette, weights);
     horizonBase = deriveHorizon(palette, weights);
-    apply(base, horizonBase);
+    stageBase = deriveStage(palette, weights);
+    apply(base, horizonBase, stageBase);
   },
   pushPreview(palette: readonly string[] | null, weights?: readonly number[]): void {
-    apply(deriveAccent(palette, weights), deriveHorizon(palette, weights));
+    if (fullscreenLocked) return;
+    apply(deriveAccent(palette, weights), deriveHorizon(palette, weights), deriveStage(palette, weights));
   },
   popPreview(): void {
-    apply(base ?? deriveAccent(null), horizonBase);
+    if (fullscreenLocked) return;
+    if (selection !== null) apply(selection.set, selection.floor, selection.stage);
+    else apply(base ?? deriveAccent(null), horizonBase, stageBase);
   },
   pushSelection(palette: readonly string[] | null, weights?: readonly number[]): void {
-    apply(deriveAccent(palette, weights), deriveHorizon(palette, weights));
+    selection = {
+      set: deriveAccent(palette, weights),
+      floor: deriveHorizon(palette, weights),
+      stage: deriveStage(palette, weights),
+    };
+    if (!fullscreenLocked) apply(selection.set, selection.floor, selection.stage);
   },
   popSelection(): void {
-    apply(base ?? deriveAccent(null), horizonBase);
+    selection = null;
+    if (!fullscreenLocked) apply(base ?? deriveAccent(null), horizonBase, stageBase);
+  },
+  setFullscreenLock(locked: boolean): void {
+    fullscreenLocked = locked;
+    if (locked || selection === null) apply(base ?? deriveAccent(null), horizonBase, stageBase);
+    else apply(selection.set, selection.floor, selection.stage);
   },
   accentInk(): string {
     const c = currentInk();

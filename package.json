@@ -1,5 +1,5 @@
 {
-  "name": "motive",
+  "name": "motiverevival",
   "productName": "Motive",
   "version": "1.0.0",
   "description": "A celestial atlas for your music.",
@@ -9,8 +9,11 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "npm run build && electron .",
+    "start:fresh": "npm run build && node scripts/start-fresh.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "battery": "node scripts/smoke.mjs --all",
     "dist": "npm run build && electron-builder --win"
   },
   "build": {
@@ -33,12 +36,13 @@
       "oneClick": true,
       "perMachine": false,
       "allowToChangeInstallationDirectory": false,
-      "artifactName": "Motive-Setup-1.0.0.exe"
+      "artifactName": "MOTIVE-Setup-1.0.0.exe"
     }
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.0.0",
     "@fontsource/sora": "^5.3.0",
+    "motiverevival": "file:../local-package",
     "music-metadata": "^11.15.0"
   },
   "devDependencies": {

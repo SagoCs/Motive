@@ -2,7 +2,8 @@ import type { LyricSize } from '../../shared/types';
 import { appBus } from './appBus';
 
 export const fx = {
-  pulse: true,
+  pulse: false,
+  wave: true,
   lantern: true,
   timelineLyrics: true,
   hoverPrompts: true,
@@ -22,15 +23,16 @@ export const TIMELINE_SCALE: Record<LyricSize, string> = {
 };
 
 export function applyMotionFlags(settings: {
-  motionPulse?: boolean;
+  motionWave?: boolean;
   motionLantern?: boolean;
 }): void {
-  fx.pulse = settings.motionPulse !== false;
+  fx.pulse = false;
+  fx.wave = settings.motionWave !== false;
   fx.lantern = settings.motionLantern !== false;
 
   const root = document.documentElement.classList;
-  root.toggle('no-pulse', !fx.pulse);
-  appBus.emit('motion-flags', { lantern: fx.lantern });
+  root.add('no-pulse');
+  appBus.emit('motion-flags', { lantern: fx.lantern, wave: fx.wave });
 }
 
 export function applyTimelineLyricsFlag(on: boolean | undefined): void {

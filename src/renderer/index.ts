@@ -24,17 +24,20 @@ import { mark } from './core/bootMarks';
 import { initBrowser } from './ui/browser';
 import { initDropTarget } from './ui/dropTarget';
 import { initOverlay } from './ui/overlay';
+import { mountQuietWave } from './ui/horizonWave';
 import { initSettingsPanel, applyLyricsLayout } from './ui/settings';
 import { createTransport } from './ui/transport';
 import { initWindowControls } from './ui/windowControls';
 import { initShelfSurface } from './ui/shelfSurface';
 import { initArtistRiverSurface } from './ui/artistRiverSurface';
 import { initPlaylistRiverSurface } from './ui/playlistRiverSurface';
+import { initMostPlayedRiverSurface } from './ui/mostPlayedRiverSurface';
 import { initQueueRiverSurface } from './ui/queueRiverSurface';
 import { initAllArtistsSurface } from './ui/allArtistsSurface';
 import { initWelcome, welcomeHoldsVeil } from './ui/tutorial';
 import { initTour } from './ui/tour';
 import './core/songActions';
+import { playCounts } from './core/playCounts';
 import { playlistsStore } from './core/playlistsStore';
 
 window.addEventListener('error', (e) => {
@@ -53,8 +56,10 @@ function boot(): void {
 
   void player;
   void playlistsStore.load();
+  void playCounts.load();
 
   initOverlay();
+  mountQuietWave();
   initSettingsPanel(() => {});
   initWindowControls();
   window.mr.onWindowState(({ fullscreen }) => {
@@ -64,6 +69,7 @@ function boot(): void {
   initShelfSurface();
   initArtistRiverSurface();
   initPlaylistRiverSurface();
+  initMostPlayedRiverSurface();
   initQueueRiverSurface();
   initAllArtistsSurface();
 

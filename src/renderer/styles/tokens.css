@@ -65,6 +65,12 @@
   initial-value: #3a4050;
 }
 
+@property --stage {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #04060d;
+}
+
 @property --acc-grad-a {
   syntax: '<color>';
   inherits: true;
@@ -93,4 +99,5 @@
   --hz-a: #262a33;
   --hz-b: #1f2229;
   --hz-glow: #3a4050;
+  --stage: #04060d;
 }

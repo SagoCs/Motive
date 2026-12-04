@@ -4,6 +4,7 @@ import { libraryStore } from '../core/libraryStore';
 import { mediaUrl, player } from '../core/player';
 import { primaryOf } from '../core/searchIndex';
 import { playlistsStore } from '../core/playlistsStore';
+import { playCounts } from '../core/playCounts';
 import { fold } from '../core/fold';
 import { shakeReject } from '../core/dom';
 import { mark } from '../core/bootMarks';
@@ -13,10 +14,12 @@ import { fileIntoPlaylist, removePlaylist, libraryForgetArtist, libraryDeleteArt
 import { ICON_ALL_ARTISTS } from './icons';
 import { buildStarfield } from './starfield';
 import { createShelf } from './shelf';
-import { SHELF_PLUS_ID as PLUS_ID, SHELF_ALL_ID } from './shelf';
+import { SHELF_PLUS_ID as PLUS_ID, SHELF_ALL_ID, SHELF_MOST_PLAYED_ID } from './shelf';
 import { allArtistsSurface } from './allArtistsSurface';
 import { artistRiverSurface } from './artistRiverSurface';
 import { playlistRiverSurface } from './playlistRiverSurface';
+import { mostPlayedRiverSurface } from './mostPlayedRiverSurface';
+import { mostPlayed } from '../core/mostPlayed';
 import { queueRiverSurface } from './queueRiverSurface';
 import type { ShelfEntry, ShelfRegion } from './shelf';
 import type { IndexedTrack, LibraryResult } from '../../shared/types';
@@ -43,6 +46,7 @@ let browserVisible = false;
 let artistRiverOpen = false;
 let playlistRiverOpen = false;
 let allRiverOpen = false;
+let mostPlayedOpen = false;
 let active = false;
 let lens: Lens = 'artists';
 let selectedId: string | null = null;
@@ -126,11 +130,14 @@ const awakeLetters = (): Set<string> => {
   // sleeps on the artists lens while music exists
   const allEntry = currentEntries().find((e) => e.id === SHELF_ALL_ID);
   if (allEntry !== undefined) awake.add(letterOf(allEntry.name));
+  // the hash key never sleeps on the playlists lens: it is the seat of the
+  // new-playlist square (owner ask 2026-12-04)
+  if (lens === 'playlists') awake.add('#');
   return awake;
 };
 
 const realEntries = (): ShelfEntry[] =>
-  currentEntries().filter((e) => e.id !== PLUS_ID && e.id !== SHELF_ALL_ID);
+  currentEntries().filter((e) => e.id !== PLUS_ID && e.id !== SHELF_ALL_ID && e.id !== SHELF_MOST_PLAYED_ID);
 
 const vaultState = (): 'none' | 'empty' | 'filled' => {
   const r = libraryStore.result;
@@ -246,6 +253,36 @@ const buildPlaylistEntries = (): void => {
     playlistEntries.push(entry);
     playlistTones.set(entry.id, tone);
   }
+  const top = mostPlayed.top(25);
+  if (top.length > 0) {
+    const faceKey = top.slice(0, 4).map((i) => i.track.id).join('|');
+    const cached = mostPlayed.cachedFace();
+    const entry: ShelfEntry = {
+      id: SHELF_MOST_PLAYED_ID,
+      name: 'In Orbit',
+      ledger: 'Your top songs',
+      art: cached.key === faceKey ? cached.url : null,
+      initial: '',
+    };
+    let at = playlistEntries.length;
+    for (let i = 0; i < playlistEntries.length; i++) {
+      if (byName('In Orbit', playlistEntries[i]!.name) < 0) {
+        at = i;
+        break;
+      }
+    }
+    playlistEntries.splice(at, 0, entry);
+    playlistTones.set(SHELF_MOST_PLAYED_ID, toneOf(top[0]?.track));
+    if (cached.key !== faceKey) {
+      void mostPlayed.face(top).then((url) => {
+        if (url === null) return;
+        const seat = playlistEntries.find((e) => e.id === SHELF_MOST_PLAYED_ID);
+        if (seat === undefined || seat.art !== null) return;
+        seat.art = url;
+        if (!filing && lens === 'playlists') applyEntries();
+      });
+    }
+  }
   playlistEntries.push({
     id: PLUS_ID,
     name: 'New Playlist',
@@ -255,7 +292,10 @@ const buildPlaylistEntries = (): void => {
   });
 };
 
-const currentEntries = (): ShelfEntry[] => (lens === 'artists' ? artistEntries : playlistEntries);
+const currentEntries = (): ShelfEntry[] => {
+  if (lens === 'artists') return artistEntries;
+  return filing ? playlistEntries.filter((e) => e.id !== SHELF_MOST_PLAYED_ID) : playlistEntries;
+};
 
 const currentTones = (): Map<string, FaceTone> => (lens === 'artists' ? artistTones : playlistTones);
 
@@ -274,6 +314,10 @@ const focusIndex = (): number => {
     }
     if (n <= 1) return 0;
     return 1 + Math.floor(Math.random() * (n - 1));
+  }
+  if (lens === 'playlists') {
+    const orbit = entries.findIndex((e) => e.id === SHELF_MOST_PLAYED_ID);
+    if (orbit >= 0) return orbit;
   }
   for (let i = 0; i < n; i++) {
     if (entries[i]?.id !== PLUS_ID) return i;
@@ -450,6 +494,13 @@ const clearLit = (): void => {
 
 const onLetterClick = (letter: string): void => {
   if (!active || promptOpen) return;
+  // the hash seat belongs to the new-playlist square on the playlists lens:
+  // a pure jump, never a lit filter (owner ask 2026-12-04)
+  if (letter === '#' && lens === 'playlists') {
+    const idx = currentEntries().findIndex((e) => e.id === PLUS_ID);
+    if (idx >= 0) shelf?.glideTo(idx);
+    return;
+  }
   if (!awakeLetters().has(letter)) return;
   if (litLetters.has(letter)) {
     litLetters.delete(letter);
@@ -484,7 +535,7 @@ const setLens = (next: Lens, force = false): void => {
   if (promptOpen) closePrompt(false); // no shelf move happens under a live naming prompt
   bootLens = null; // a manual choice supersedes the pending boot lens
   if (lens === next || shelf === null) return;
-  if (!force && !filing && (artistRiverOpen || playlistRiverOpen || allRiverOpen)) return;
+  if (!force && !filing && (artistRiverOpen || playlistRiverOpen || allRiverOpen || mostPlayedOpen)) return;
   lens = next;
   clearLit();
   syncLensButtons();
@@ -500,8 +551,8 @@ const currentRegion = (): ShelfRegion => ({
 });
 
 const applyVisibility = (): void => {
-  active = filing || (browserVisible && !artistRiverOpen && !playlistRiverOpen && !allRiverOpen);
-  const show = filing || browserVisible || artistRiverOpen || playlistRiverOpen || allRiverOpen;
+  active = filing || (browserVisible && !artistRiverOpen && !playlistRiverOpen && !allRiverOpen && !mostPlayedOpen);
+  const show = filing || browserVisible || artistRiverOpen || playlistRiverOpen || allRiverOpen || mostPlayedOpen;
   shelf?.setVisible(show);
   // The vault line reads live rects; the root un-hides synchronously but the cards
   // may still be mounting, so re-seat the line after the first renders and once more
@@ -513,7 +564,6 @@ const applyVisibility = (): void => {
   document.body.classList.toggle('shelf-active', active);
   if (!active) {
     pendingGesture = null;
-    pendingFocus = null;
     uiTheme.popSelection();
   } else {
     pushTone();
@@ -532,6 +582,10 @@ const suspendWorlds = (): void => {
   if (queueRiverSurface.isOpen()) {
     hide('queue-river');
     hide('queue-river-floor');
+  }
+  if (mostPlayedRiverSurface.isOpen()) {
+    hide('most-played-river');
+    hide('most-played-river-floor');
   }
   hide('queue-title');
   hide('all-title');
@@ -1285,6 +1339,16 @@ export const shelfSurface = {
     if (filing) endFiling(true);
     closeManagement(false);
     toneAtBaseId = null; // a summon is an explicit choice: the tint returns
+    if (mostPlayedRiverSurface.isOpen()) {
+      enteredRiver = null;
+      mostPlayedRiverSurface.close();
+      if (lens !== 'artists') setLens('artists', true);
+      else applyEntries();
+      window.setTimeout(() => {
+        shelfSurface.summonEnter(name, focus);
+      }, 340);
+      return true;
+    }
     if (artistRiverSurface.isOpen()) {
       enteredRiver = null;
       artistRiverSurface.close();
@@ -1328,8 +1392,7 @@ export const shelfSurface = {
     if (idx < 0) return false;
     const entry = artistEntries[idx];
     if (entry === undefined) return false;
-    pendingFocus = focus ?? null;
-    pendingGesture = { name: entry.name, idx };
+    pendingGesture = { name: entry.name, idx, focus };
     highlight(idx);
     shelf?.glideTo(idx, 1.9, 500);
     return true;
@@ -1426,8 +1489,7 @@ export const shelfSurface = {
 
 const ENTRANCE_RISE_MS = 140;
 
-let pendingGesture: { name: string; idx: number } | null = null;
-let pendingFocus: { dimToAlbum?: string; focusTrackId?: string } | null = null;
+let pendingGesture: { name: string; idx: number; focus?: { dimToAlbum?: string; focusTrackId?: string } } | null = null;
 let shelfRoot: HTMLElement | null = null;
 let enteredRiver: 'artists' | 'playlists' | 'all' | null = null;
 let guidanceTitle: HTMLDivElement | null = null;
@@ -1635,7 +1697,7 @@ const gestMark = (s: string): void => {
   w.__gestDebug = (w.__gestDebug ?? '') + s;
 };
 
-const enterCurrent = (entry: ShelfEntry, idx: number): void => {
+const enterCurrent = (entry: ShelfEntry, idx: number, focus?: { dimToAlbum?: string; focusTrackId?: string }): void => {
   gestMark('E');
   highlight(idx);
   if (entry.id === ADD_MUSIC_ID) {
@@ -1644,6 +1706,8 @@ const enterCurrent = (entry: ShelfEntry, idx: number): void => {
   }
   if (entry.id === SHELF_ALL_ID) {
     allArtistsSurface.prebuild();
+  } else if (entry.id === SHELF_MOST_PLAYED_ID) {
+    mostPlayedRiverSurface.prebuild();
   } else if (lens === 'artists') {
     artistRiverSurface.prebuild(entry.name);
   } else if (entry.ref !== undefined) {
@@ -1651,14 +1715,13 @@ const enterCurrent = (entry: ShelfEntry, idx: number): void => {
   } else {
     return;
   }
-  const focus = pendingFocus;
-  pendingFocus = null;
   enteredRiver = entry.id === SHELF_ALL_ID ? 'all' : lens;
   shelf?.beginTransit(idx);
   shelfRoot?.classList.add('instruments-off');
   window.setTimeout(() => {
     if (entry.id === SHELF_ALL_ID) allArtistsSurface.open();
-    else if (lens === 'artists') artistRiverSurface.open(entry.name, focus ?? undefined);
+    else if (entry.id === SHELF_MOST_PLAYED_ID) mostPlayedRiverSurface.open();
+    else if (lens === 'artists') artistRiverSurface.open(entry.name, focus);
     else if (entry.ref !== undefined) playlistRiverSurface.open(entry.ref);
   }, ENTRANCE_RISE_MS);
 };
@@ -1723,13 +1786,13 @@ export function initShelfSurface(): void {
       }
     }
     if (idx === shelf?.centerIndex()) {
-      if (lens === 'playlists' && entry.ref === undefined) return;
-      if (entry.id !== SHELF_ALL_ID && litLetters.size > 0 && !litLetters.has(letterOf(entry.name))) return;
+      if (lens === 'playlists' && entry.ref === undefined && entry.id !== SHELF_MOST_PLAYED_ID) return;
+      if (entry.id !== SHELF_ALL_ID && entry.id !== SHELF_MOST_PLAYED_ID && litLetters.size > 0 && !litLetters.has(letterOf(entry.name))) return;
       if (shelf?.isBusy() === true) return;
       enterCurrent(entry, idx);
       return;
     }
-    if (entry.id !== SHELF_ALL_ID && litLetters.size > 0 && !litLetters.has(letterOf(entry.name))) return;
+    if (entry.id !== SHELF_ALL_ID && entry.id !== SHELF_MOST_PLAYED_ID && litLetters.size > 0 && !litLetters.has(letterOf(entry.name))) return;
     highlight(idx);
     shelf?.glideTo(idx);
   });
@@ -1804,8 +1867,8 @@ export function initShelfSurface(): void {
       pendingGesture = null;
       if (index === pending.idx) {
         const entry = currentEntries()[index];
-        if (entry !== undefined && (lens === 'artists' || entry.ref !== undefined)) {
-          enterCurrent(entry, index);
+        if (entry !== undefined && (lens === 'artists' || entry.ref !== undefined || entry.id === SHELF_MOST_PLAYED_ID)) {
+          enterCurrent(entry, index, pending.focus);
           return;
         }
       }
@@ -1994,6 +2057,19 @@ export function initShelfSurface(): void {
     }
   });
 
+  // every honest listen reshuffles the derivation: the square's face and
+  // ledger follow, element-preserving, only when the playlists field shows
+  playCounts.onChange(() => {
+    if (!bootSettled) return;
+    if (promptOpen || commitPending || sceneOpen || filing) return;
+    const before = playlistEntries.find((e) => e.id === SHELF_MOST_PLAYED_ID);
+    buildPlaylistEntries();
+    const after = playlistEntries.find((e) => e.id === SHELF_MOST_PLAYED_ID);
+    if (lens !== 'playlists') return;
+    if (before === undefined && after === undefined) return;
+    applyEntries();
+  });
+
   appBus.on('artist-river-opened', ({ artist }) => {
     if (filing) endFiling(true);
     artistRiverOpen = true;
@@ -2057,6 +2133,34 @@ export function initShelfSurface(): void {
     if (enteredRiver === 'playlists') {
       enteredRiver = null;
       const idx = playlistEntries.findIndex((e) => e.ref === playlistId);
+      if (idx >= 0) {
+        shelf?.returnFromScene(idx, currentEntries(), () => {
+          shelf?.glideTo(idx);
+        });
+      }
+    } else {
+      enteredRiver = null;
+    }
+  });
+
+  appBus.on('most-played-opened', () => {
+    if (filing) endFiling(true);
+    mostPlayedOpen = true;
+    applyVisibility();
+    worldTone = playlistTones.get(SHELF_MOST_PLAYED_ID) ?? null;
+    applyWorldTone();
+  });
+
+  appBus.on('most-played-closed', () => {
+    mostPlayedOpen = false;
+    worldTone = null;
+    toneAtBaseId = selectedId;
+    applyVisibility();
+    uiTheme.popSelection();
+    shelfRoot?.classList.remove('instruments-off');
+    if (enteredRiver === 'playlists') {
+      enteredRiver = null;
+      const idx = playlistEntries.findIndex((e) => e.id === SHELF_MOST_PLAYED_ID);
       if (idx >= 0) {
         shelf?.returnFromScene(idx, currentEntries(), () => {
           shelf?.glideTo(idx);

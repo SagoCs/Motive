@@ -39,6 +39,7 @@ export function getSettings(): Settings {
     musicDirs,
     vaultPath,
     motionPulse: loaded.motionPulse ?? true,
+    motionWave: loaded.motionWave ?? true,
     motionLantern: loaded.motionLantern ?? true,
     // the boot-read path once dropped a whole family of fields (owner report
     // 2026-10-10: the saved lens never survived a restart); the optionals

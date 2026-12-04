@@ -14,6 +14,8 @@ export const SHELF_PLUS_ID = 'new:playlist';
 
 export const SHELF_ALL_ID = 'all:artists';
 
+export const SHELF_MOST_PLAYED_ID = 'most:played';
+
 export interface ShelfOptions {
   id?: string;
 }

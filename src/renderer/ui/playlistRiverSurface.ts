@@ -3,7 +3,7 @@ import { mediaUrl, player } from '../core/player';
 import { deriveRowWash } from '../core/palette';
 import { playlistsStore } from '../core/playlistsStore';
 import { crownGlow, shuffledAvoidingHead } from '../core/songActions';
-import { seatBetweenInstruments, thumbOf } from '../core/dom';
+import { seatCrownOnShelf, thumbOf } from '../core/dom';
 import { buildVoidDust } from './starfield';
 import { openSongMenu } from './songMenu';
 import { openNowPlaying } from './overlay';
@@ -128,7 +128,7 @@ const ensureTitle = (name: string): HTMLDivElement => {
   }
   const nameEl = titleEl.querySelector<HTMLDivElement>('.world-title-name');
   if (nameEl !== null) nameEl.textContent = name;
-  seatBetweenInstruments(titleEl);
+  seatCrownOnShelf(titleEl);
   return titleEl;
 };
 

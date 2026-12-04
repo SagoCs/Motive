@@ -52,6 +52,34 @@ export function fallbackPalette(seedText: string): string[] {
   });
 }
 
+export function deriveStage(palette: readonly string[] | null, weights?: readonly number[]): string {
+  if (palette === null || palette.length === 0) {
+    return '#04060d';
+  }
+  const tones: Hsl[] = [];
+  for (const entry of palette) {
+    const converted = hexToHsl(entry);
+    if (converted !== null) tones.push(converted);
+  }
+  let dominant: Hsl | null = null;
+  let bestWeight = -1;
+  for (let i = 0; i < tones.length; i++) {
+    const t = tones[i];
+    if (t === undefined || chromaOf(t) <= 5) continue;
+    const w = weights !== undefined && weights[i] !== undefined ? (weights[i] ?? 0) : Math.pow(0.7, i);
+    if (w > bestWeight) {
+      bestWeight = w;
+      dominant = t;
+    }
+  }
+  if (dominant === null) {
+    return '#04060d';
+  }
+  const h = (dominant.h + 360) % 360;
+  const s = Math.max(14, Math.min(dominant.s * 0.55, 38));
+  return hsl(h, s, 10);
+}
+
 export function applyPalette(target: HTMLElement, palette: readonly string[]): void {
   target.style.setProperty('--p1', palette[0] ?? MOON_ACCENT.a);
   target.style.setProperty('--p2', palette[1] ?? MOON_ACCENT.b);

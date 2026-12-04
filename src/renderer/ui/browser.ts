@@ -16,6 +16,7 @@ import { deriveRowWash, deriveAccent } from '../core/palette';
 import { isOverlayOpen, toggleNowPlaying } from './overlay';
 import { ICON_ALL_ARTISTS, ICON_NOTE } from './icons';
 import { attachHoverLabel } from './hoverLabels';
+import { playCounts } from '../core/playCounts';
 import { uiTheme } from '../core/uiTheme';
 import { preview } from '../core/preview';
 import { playlistsStore } from '../core/playlistsStore';
@@ -25,6 +26,7 @@ import { artistRiverSurface } from './artistRiverSurface';
 import { allArtistsSurface } from './allArtistsSurface';
 import { settingsWorld } from './settingsWorld';
 import { playlistRiverSurface } from './playlistRiverSurface';
+import { mostPlayedRiverSurface } from './mostPlayedRiverSurface';
 import { queueRiverSurface } from './queueRiverSurface';
 import type { Playlist } from '../../shared/types';
 
@@ -135,7 +137,7 @@ export function initBrowser(onCompactLyric?: (text: string | null, upcoming: boo
   });
   appBus.on('expanse-visibility', ({ open }) => {
     document.querySelector('#np-open')?.setAttribute('aria-label', open ? 'Exit Fullscreen Mode' : 'Enter Fullscreen Mode');
-    for (const surface of [allArtistsSurface, artistRiverSurface, playlistRiverSurface, queueRiverSurface]) {
+    for (const surface of [allArtistsSurface, artistRiverSurface, playlistRiverSurface, mostPlayedRiverSurface, queueRiverSurface]) {
       if (!surface.isOpen()) continue;
       if (open) surface.park();
       else surface.unpark();
@@ -432,11 +434,11 @@ function wireGlobalKeys(): void {
         e.preventDefault();
         return;
       }
-      if (allArtistsSurface.close()) {
+      if (mostPlayedRiverSurface.close()) {
         e.preventDefault();
         return;
       }
-      if (artistRiverSurface.removeDim()) {
+      if (allArtistsSurface.close()) {
         e.preventDefault();
         return;
       }
@@ -641,7 +643,54 @@ function searchPlaylists(query: string): PlaylistSearchHit[] {
 }
 
 const SUMMON_KIND_CAP = 5;
+const SUMMON_MEDIA_CAP = 5;
 const SUMMON_FIELD_WEIGHT = 0.45;
+
+function summonSection(hits: SummonHit[]): SummonHit[] {
+  return [...hits].sort(
+    (a, b) => b.score - a.score || summonName(a).localeCompare(summonName(b)),
+  );
+}
+
+// play-count order lives INSIDE a relevance tier: the meter never promotes a
+// weaker match, it only settles which of the equally-matching songs you hear
+// about first (owner ruling 2026-12-04: a play is 30s of listening)
+const songPlays = (hit: SummonHit): number => playCounts.count(hit.track?.id ?? '');
+const songLast = (hit: SummonHit): number => playCounts.lastMs(hit.track?.id ?? '');
+const albumPlays = (album: AlbumEntry): { plays: number; distinct: number } => {
+  let plays = 0;
+  let distinct = 0;
+  for (const track of album.tracks) {
+    const c = playCounts.count(track.id);
+    plays += c;
+    if (c > 0) distinct += 1;
+  }
+  return { plays, distinct };
+};
+
+function summonAlbumSection(hits: SummonHit[]): SummonHit[] {
+  return [...hits].sort((a, b) => {
+    if (a.album === undefined || b.album === undefined) return b.score - a.score;
+    const pa = albumPlays(a.album);
+    const pb = albumPlays(b.album);
+    return (
+      b.score - a.score ||
+      pb.plays - pa.plays ||
+      pb.distinct - pa.distinct ||
+      summonName(a).localeCompare(summonName(b))
+    );
+  });
+}
+
+function summonSongSection(hits: SummonHit[]): SummonHit[] {
+  return [...hits].sort(
+    (a, b) =>
+      b.score - a.score ||
+      songPlays(b) - songPlays(a) ||
+      songLast(b) - songLast(a) ||
+      summonName(a).localeCompare(summonName(b)),
+  );
+}
 
 // All Artists as a summon destination (owner ruling 2026-10-10): the door to
 // the whole library competes by name like any artist — never pinned, sorted
@@ -670,16 +719,15 @@ function summonName(hit: SummonHit): string {
   return hit.playlist?.name ?? '';
 }
 
-function summonSection(hits: SummonHit[]): SummonHit[] {
-  const sorted = [...hits].sort(
-    (a, b) => b.score - a.score || summonName(a).localeCompare(summonName(b)),
-  );
-  return sorted.slice(0, SUMMON_KIND_CAP);
-}
-
 const SUMMON_SECTION_ORDER = ['Artists', 'Songs', 'Albums', 'Playlists'];
 
-function summonHits(query: string): Array<{ label: string; hits: SummonHit[] }> {
+// SEE ALL: the long tail is one click away, never dumped (owner idea
+// 2026-12-04). A section past its cap ends with a quiet expand row; the
+// expansion lives for this query only and folds back when the words change.
+const expandedSections = new Set<string>();
+let lastSummonQuery: string | null = null;
+
+function summonHits(query: string): Array<{ label: string; hits: SummonHit[]; more: number }> {
   const artists: SummonHit[] = [];
   const albums: SummonHit[] = [];
   const songs: SummonHit[] = [];
@@ -709,11 +757,21 @@ function summonHits(query: string): Array<{ label: string; hits: SummonHit[] }> 
     playlists.push({ kind: 'playlist', score: hit.score, playlist: hit.playlist });
   }
 
-  const built: Array<{ label: string; hits: SummonHit[] }> = [
-    { label: 'Artists', hits: summonSection(artists) },
-    { label: 'Albums', hits: summonSection(albums) },
-    { label: 'Songs', hits: summonSection(songs) },
-    { label: 'Playlists', hits: summonSection(playlists) },
+  const feed = (all: SummonHit[], cap: number, label: string): { hits: SummonHit[]; more: number } => {
+    if (expandedSections.has(label)) return { hits: all, more: 0 };
+    return { hits: all.slice(0, cap), more: Math.max(0, all.length - cap) };
+  };
+
+  const feedA = feed(summonSection(artists), SUMMON_KIND_CAP, 'Artists');
+  const feedL = feed(summonAlbumSection(albums), SUMMON_MEDIA_CAP, 'Albums');
+  const feedS = feed(summonSongSection(songs), SUMMON_MEDIA_CAP, 'Songs');
+  const feedP = feed(summonSection(playlists), SUMMON_KIND_CAP, 'Playlists');
+
+  const built: Array<{ label: string; hits: SummonHit[]; more: number }> = [
+    { label: 'Artists', hits: feedA.hits, more: feedA.more },
+    { label: 'Albums', hits: feedL.hits, more: feedL.more },
+    { label: 'Songs', hits: feedS.hits, more: feedS.more },
+    { label: 'Playlists', hits: feedP.hits, more: feedP.more },
   ];
   return built
     .filter((s) => s.hits.length > 0)
@@ -733,7 +791,16 @@ function renderOracleResults(): void {
     return;
   }
 
-  const sections = stageSummonFeed !== null ? stageSummonHits(query) : summonHits(query);
+  if (query !== lastSummonQuery) {
+    expandedSections.clear();
+    lastSummonQuery = query;
+  }
+  const sections = (
+    stageSummonFeed !== null ? stageSummonHits(query) : summonHits(query)
+  ).map((s) => {
+    const wide = s as { label: string; hits: SummonHit[]; more?: number };
+    return { label: wide.label, hits: wide.hits, more: wide.more ?? 0 };
+  });
 
   if (sections.length === 0) {
     oracleResults.replaceChildren(hintNode('No echoes found.'));
@@ -743,13 +810,52 @@ function renderOracleResults(): void {
   const frag = document.createDocumentFragment();
   for (const section of sections) {
     frag.append(oracleSectionHeader(section.label));
-    for (const hit of section.hits) frag.append(summonRowFor(hit));
+    let first = true;
+    for (const hit of section.hits) {
+      const row = summonRowFor(hit);
+      if (first) (row as HTMLElement).dataset.sectionKey = `first:${section.label}`;
+      first = false;
+      frag.append(row);
+    }
+    if (section.more > 0) frag.append(oracleMoreRow(section.label, section.more));
   }
 
+  const priorRow = oracleInteractiveRows()[oracleSelection] ?? null;
+  const priorKey = rowIdentity(priorRow);
   oracleResults.replaceChildren(frag);
   const rows = oracleInteractiveRows();
   oracleSelection = rows.length > 0 ? 0 : -1;
+  if (priorKey !== null) {
+    const again = rows.findIndex((r) => rowIdentity(r) === priorKey);
+    if (again >= 0) oracleSelection = again;
+  }
   syncOracleSelection(false);
+}
+
+// the row's own identity across rebuilds: a dataset key per species, so a
+// re-render can find the selected row again instead of dropping the hand to
+// row zero (the arrow-then-Enter trap 2026-12-04: the highlight said Rachie,
+// the flush judged Will's)
+const rowIdentity = (row: HTMLElement | null | undefined): string | null =>
+  row?.dataset.trackId ?? row?.dataset.albumKey ?? row?.dataset.artistKey ?? row?.dataset.playlistId ?? row?.dataset.sectionKey ?? null;
+
+function oracleMoreRow(label: string, count: number): HTMLElement {
+  const row = el('div', 'oracle-row kind-more');
+  row.dataset.interactive = '1';
+  row.dataset.sectionKey = `more:${label}`;
+  const meta = el('div', 'song-meta');
+  const title = el('div', 'mono dim song-title');
+  title.textContent = `See all ${count} more`;
+  meta.append(title);
+  row.append(meta);
+  row.addEventListener('click', () => {
+    expandedSections.add(label);
+    renderOracleResults();
+    const rows = oracleInteractiveRows();
+    const first = rows.findIndex((r) => r.dataset.sectionKey === `first:${label}`);
+    if (first >= 0) setOracleSelection(first, false);
+  });
+  return row;
 }
 
 function oracleInteractiveRows(): HTMLElement[] {
@@ -871,6 +977,7 @@ function oracleSongRow(track: import('../../shared/types').IndexedTrack): HTMLEl
 function oracleAlbumRow(album: AlbumEntry): HTMLElement {
   const row = el('div', 'oracle-row kind-album');
   row.dataset.interactive = '1';
+  row.dataset.albumKey = album.key;
   if (album.artFile !== null) {
     row.style.backgroundImage = `url("${mediaUrl(album.artFile)}")`;
   }
@@ -896,6 +1003,7 @@ function oracleAlbumRow(album: AlbumEntry): HTMLElement {
 function oracleArtistRow(artist: ArtistEntry): HTMLElement {
   const row = el('div', 'oracle-row kind-artist');
   row.dataset.interactive = '1';
+  row.dataset.artistKey = artist.key;
   if (artist.key === 'motive:all-artists') {
     // the door to everything wears its square's glyph, dyed by the playing
     // song's --all-icon like the shelf square
@@ -933,6 +1041,7 @@ function oracleArtistRow(artist: ArtistEntry): HTMLElement {
 function oraclePlaylistRow(playlist: Playlist): HTMLElement {
   const row = el('div', 'oracle-row kind-playlist');
   row.dataset.interactive = '1';
+  row.dataset.playlistId = playlist.id;
   const resolved = playlist.tracks
     .map((ref) => libraryStore.getTrackList().find((t) => t.id === ref.trackId || t.absPath === ref.absPath))
     .filter((t) => t !== undefined);

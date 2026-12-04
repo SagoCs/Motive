@@ -2,10 +2,12 @@
 import { appBus } from '../core/appBus';
 import { startBands, stopBands } from '../core/audioBands';
 import { fallbackPalette, applyPalette, applyLyricsInk } from '../core/palette';
+import { uiTheme } from '../core/uiTheme';
 import { createTransport } from './transport';
 import { createLyrics, type LyricsState } from './lyrics';
 import type { IndexedTrack, NowPlayingView } from '../../shared/types';
 import { ICON_CLOSE, ICON_MAXIMIZE, ICON_MINIMIZE, ICON_NOTE, ICON_SIGIL } from './icons';
+import { mountHorizonWave } from './horizonWave';
 import { attachHoverLabel } from './hoverLabels';
 
 let stageViewHook: ((view: NowPlayingView | null) => void) | null = null;
@@ -111,6 +113,37 @@ export function initOverlay(): void {
   }
   overlay.append(modeDots);
 
+  let dotsHovered = false;
+  let dotsTimer = 0;
+  const scheduleDotsHide = (ms: number): void => {
+    if (dotsTimer !== 0) window.clearTimeout(dotsTimer);
+    dotsTimer = window.setTimeout(() => {
+      dotsTimer = 0;
+      if (!dotsHovered) modeDots.classList.remove('shown');
+    }, ms);
+  };
+  const wakeModeDots = (ms = 2500): void => {
+    modeDots.classList.add('shown');
+    if (!dotsHovered) scheduleDotsHide(ms);
+  };
+  modeDots.addEventListener('pointerenter', () => {
+    dotsHovered = true;
+    if (dotsTimer !== 0) {
+      window.clearTimeout(dotsTimer);
+      dotsTimer = 0;
+    }
+    modeDots.classList.add('shown');
+  });
+  modeDots.addEventListener('pointerleave', () => {
+    dotsHovered = false;
+    scheduleDotsHide(500);
+  });
+  appBus.on('expanse-visibility', ({ open }) => {
+    if (open) wakeModeDots(1000);
+  });
+
+  mountHorizonWave(overlay);
+
   const lyricsPane = document.getElementById('overlay-lyrics');
   let overlayLyrics: ReturnType<typeof createLyrics> | null = null;
   const syncLyricsPane = (): void => {
@@ -151,6 +184,7 @@ export function initOverlay(): void {
       d.classList.toggle('active', d.dataset.view === view);
       d.classList.toggle('locked', !hasLyrics && d.dataset.view !== 'art');
     }
+    if (!overlay.hidden) wakeModeDots(500);
     window.requestAnimationFrame(syncLyricsPane);
   };
 
@@ -218,7 +252,23 @@ export function initOverlay(): void {
       artHost.classList.remove('has-art');
       artVeil.style.backgroundImage = '';
     }
-    titleEl.textContent = current !== null ? current.title : '';
+    titleEl.replaceChildren();
+    if (current !== null) {
+      const artist = current.artist ?? '';
+      if (artist !== '') {
+        const artistSpan = document.createElement('span');
+        artistSpan.className = 'ov-line-artist';
+        artistSpan.textContent = artist;
+        const dash = document.createElement('span');
+        dash.className = 'ov-line-dash';
+        dash.textContent = ' — ';
+        titleEl.append(artistSpan, dash);
+      }
+      const songSpan = document.createElement('span');
+      songSpan.className = 'ov-line-song';
+      songSpan.textContent = current.title;
+      titleEl.append(songSpan);
+    }
     if (artistEl !== null) {
       artistEl.textContent = current !== null ? current.artist ?? '' : '';
       artistEl.hidden = current === null || current.artist === null;
@@ -336,6 +386,7 @@ function setOverlay(open: boolean): void {
   const overlay = document.querySelector<HTMLDivElement>('#overlay');
   if (!overlay) return;
   overlay.hidden = !open;
+  uiTheme.setFullscreenLock(open);
   requestAnimationFrame(() => overlay.classList.toggle('open', open));
   if (open) {
     startBands();

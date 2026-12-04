@@ -267,6 +267,7 @@ function registerIpc(): void {
     const allowed: Partial<Settings> = {};
     const keys: Array<keyof Settings> = [
       'motionPulse',
+      'motionWave',
       'motionLantern',
       'hoverPrompts',
       'bezelStars',

@@ -142,13 +142,21 @@ export function createLyrics(
     setStatus('');
   }
 
+  function anchorY(vpH: number): number {
+    if (opts.anchor !== undefined) return vpH * anchorRatio;
+    const rect = viewport.getBoundingClientRect();
+    if (rect.height <= 0) return vpH * 0.5;
+    return window.innerHeight / 2 - rect.top;
+  }
+
   function bounds(): { min: number; max: number } {
     const vpH = viewport.clientHeight;
     const first = lineEls[0];
     const last = lineEls[lineEls.length - 1];
     if (first === undefined || last === undefined || vpH === 0) return { min: 0, max: 0 };
-    const min = Math.max(0, first.offsetTop - vpH * anchorRatio + first.offsetHeight / 2);
-    const max = Math.max(min, last.offsetTop + last.offsetHeight + vpH * 0.35 - vpH);
+    const ay = anchorY(vpH);
+    const min = Math.max(0, first.offsetTop - ay + first.offsetHeight / 2);
+    const max = Math.max(min, last.offsetTop - ay + last.offsetHeight / 2);
     return { min, max };
   }
 
@@ -173,7 +181,7 @@ export function createLyrics(
     if (target === undefined) return;
     const vpH = viewport.clientHeight;
     if (vpH === 0) return;
-    const want = target.offsetTop - vpH * anchorRatio + target.offsetHeight / 2;
+    const want = target.offsetTop - anchorY(vpH) + target.offsetHeight / 2;
     const b = bounds();
     applyY(Math.min(b.max, Math.max(b.min, want)));
   }
