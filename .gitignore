@@ -3,3 +3,4 @@ node_modules/
 dist-test/
 release/
 *.log
+scripts/belt-sweep.mjs
