@@ -1,6 +1,6 @@
 ﻿import { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } from 'electron';
 import { join } from 'node:path';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { getSettings, saveSettings } from './settings';
 import { scanLibrary, scanLibraryIncremental, loadCachedIndex, artCacheDir, runArtPass, forgetTrack, restoreTrack, deleteTrackFile, forgetArtist, restoreArtist, deleteArtistFiles } from './library';
 import { resolveLyrics } from './lyrics';
@@ -292,22 +292,16 @@ function registerIpc(): void {
       chosen = home.trim();
     } else {
       const result = await dialog.showOpenDialog({
-        title: 'Choose where MOTIVE keeps your music',
+        title: 'Choose where MOTIVE scans for songs',
         properties: ['openDirectory', 'createDirectory'],
       });
       if (result.canceled || result.filePaths.length === 0) return { ok: false, reason: 'canceled' };
       chosen = result.filePaths[0] ?? null;
     }
     if (chosen === null || !existsSync(chosen)) return { ok: false, reason: 'This folder does not exist' };
-    const vault = join(chosen, 'Motive');
-    try {
-      mkdirSync(vault, { recursive: true });
-    } catch {
-      return { ok: false, reason: 'This folder could not be used' };
-    }
-    const settings = saveSettings({ vaultPath: vault });
+    const settings = saveSettings({ vaultPath: chosen });
     scheduleScan();
-    return { ok: true, vaultPath: vault, settings };
+    return { ok: true, vaultPath: chosen, settings };
   });
   ipcMain.handle('vault:reveal', async (): Promise<boolean> => {
     const vault = getSettings().vaultPath;

@@ -116,7 +116,7 @@ export interface MoveOutcome {
 // Copies the whole old vault into the new home (the old folder is left untouched).
 export function moveVault(oldVault: string, newHome: string, onProgress?: (done: number, total: number) => void): MoveOutcome {
   if (!existsSync(newHome)) return { ok: false, error: 'This folder does not exist' };
-  const newVault = join(newHome, 'Motive');
+  const newVault = newHome;
   if (containsPath(oldVault, newHome)) return { ok: false, error: 'The new folder is inside the old library' };
   if (containsPath(newVault, oldVault)) return { ok: false, error: 'The old library is inside the new folder' };
   if (oldVault.toLowerCase().replace(/[\\/]+$/, '') === newVault.toLowerCase().replace(/[\\/]+$/, '')) {
@@ -124,11 +124,6 @@ export function moveVault(oldVault: string, newHome: string, onProgress?: (done:
   }
   const files: string[] = [];
   walk(oldVault, files);
-  try {
-    mkdirSync(newVault, { recursive: true });
-  } catch {
-    return { ok: false, error: 'This folder could not be used' };
-  }
   let done = 0;
   try {
     for (const src of files) {

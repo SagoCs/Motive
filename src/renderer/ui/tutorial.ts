@@ -96,6 +96,7 @@ const resolveChoice = (pick: WelcomeChoice): void => {
   }
   if (pick === 'tutorial') {
     fadeOutWelcomeRows(veil);
+    void stageLeave(veil);
     window.setTimeout(() => {
       startTour(() => {
         holding = false;

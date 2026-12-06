@@ -1543,17 +1543,51 @@ const ensureVaultLine = (): HTMLDivElement => {
   return node;
 };
 
+let emptyWorld: HTMLDivElement | null = null;
+
+const ensureEmptyWorld = (): HTMLDivElement => {
+  if (emptyWorld !== null) return emptyWorld;
+  const node = document.createElement('div');
+  node.id = 'shelf-empty-world';
+  const crown = document.createElement('div');
+  crown.className = 'empty-crown';
+  crown.textContent = 'This world is empty';
+  const sub = document.createElement('div');
+  sub.className = 'empty-sub';
+  sub.textContent = 'Drag and drop songs onto the application, or add them to the folder';
+  node.append(crown, sub);
+  shelfRoot?.append(node);
+  emptyWorld = node;
+  return node;
+};
+
+const syncEmptyWorld = (on: boolean): void => {
+  if (shelfRoot === null) return;
+  const node = ensureEmptyWorld();
+  if (!on) {
+    node.classList.remove('on');
+    return;
+  }
+  const rootRect = shelfRoot.getBoundingClientRect();
+  node.style.left = `${Math.round(window.innerWidth / 2 - rootRect.left)}px`;
+  node.style.top = `${Math.round(window.innerHeight / 2 - rootRect.top)}px`;
+  if (!node.classList.contains('on')) {
+    void node.offsetWidth;
+    node.classList.add('on');
+  }
+};
+
 const syncVaultLine = (): void => {
   if (shelfRoot === null) return;
   const line = ensureVaultLine();
   const state = vaultState();
-  if (state === 'filled' || addScan) {
+  if (state !== 'none' || addScan) {
     line.classList.remove('on');
+    syncEmptyWorld(!addScan && libraryAddable());
     return;
   }
-  line.textContent = state === 'none'
-    ? 'Choose where MOTIVE stores music'
-    : 'Let\'s start by dragging a song into MOTIVE';
+  syncEmptyWorld(false);
+  line.textContent = 'Choose where MOTIVE scans for songs';
   const rootRect = shelfRoot.getBoundingClientRect();
   const topbar = document.getElementById('topbar');
   const topbarBottom = topbar !== null ? topbar.getBoundingClientRect().bottom : 52;
@@ -1585,8 +1619,8 @@ const vaultOf = (): string => {
 
 const addMusicEntry = (): ShelfEntry => ({
   id: ADD_MUSIC_ID,
-  name: vaultOf() === '' ? 'Choose a home for your music' : 'Drop songs here',
-  ledger: '',
+  name: 'Choose a home for your music',
+  ledger: 'Motive will scan this folder',
   art: null,
   initial: '+',
 });
