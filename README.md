@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center">MOTIVE is a free, open-source local music player for Windows, designed for aesthetics and ease of use. Add your folders and MOTIVE organizes your library into a cosmic shelf of glowing squares, dresses the whole app in the playing song's color, and automatically finds synced lyrics through <a href="https://lrclib.net">LRCLIB</a>.</p>
+<p align="center">MOTIVE is a free, open-source local music player for Windows, designed for aesthetics and ease of use. Add your folders and MOTIVE organizes your library into a cosmic shelf of glowing squares, dresses the whole app in the playing song's color, and automatically finds synced lyrics through <a href="https://lrclib.net">LRCLIB</a>, with support for over 20+ languages.</p>
 
 <p align="center">
 <a href="https://github.com/SagoCs/Motive/releases/latest/download/Motive-Setup-1.0.0.exe">
@@ -16,7 +16,7 @@
 </a>
 </p>
 
-<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. MOTIVE is open source — you can always check its code for peace of mind.</p>
+<p align="center">Windows may flag MOTIVE as an unverified publisher. Select <em>More Info</em> → <em>Run anyway</em>. MOTIVE is open source: you can always check its code for peace of mind.</p>
 
 <p align="center">
   <picture>
