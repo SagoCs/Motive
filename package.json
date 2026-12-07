@@ -36,7 +36,7 @@
       "oneClick": true,
       "perMachine": false,
       "allowToChangeInstallationDirectory": false,
-      "artifactName": "Motive-Setup-1.0.0.exe"
+      "artifactName": "Motive-Setup-${version}.exe"
     }
   },
   "dependencies": {
