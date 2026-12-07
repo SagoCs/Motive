@@ -27,7 +27,7 @@ export interface SettingDef {
   id: string;
   label: string;
   description?: string;
-  type: 'toggle' | 'choice';
+  type: 'toggle' | 'choice' | 'action';
   options?: SettingChoice[];
   value: () => string;
   activate?: () => void;
@@ -43,7 +43,7 @@ export interface SettingsWorldCategories {
 
 const CARD_DEFS: Array<{ id: string; panel: 'tutorial' | 'motion' | 'lyrics' | 'vault' | 'forgotten'; label: string; ledger: string; icon: string }> = [
   { id: 'settings:forgotten', panel: 'forgotten', label: 'Forgotten', ledger: 'Bring back forgotten songs', icon: ICON_RESTORE },
-  { id: 'settings:vault', panel: 'vault', label: 'Vault', ledger: 'Change where Motive stores music', icon: ICON_LIBRARY },
+  { id: 'settings:vault', panel: 'vault', label: 'Library', ledger: 'Change how Motive manages music', icon: ICON_LIBRARY },
   { id: 'settings:tutorial', panel: 'tutorial', label: 'Tutorial', ledger: 'Watch the tour again', icon: ICON_HELP },
   { id: 'settings:lyrics', panel: 'lyrics', label: 'Lyrics', ledger: 'Words and timing', icon: ICON_NOTE },
   { id: 'settings:motion', panel: 'motion', label: 'Motion', ledger: 'Effects and pulse', icon: ICON_MOTION },
@@ -156,7 +156,12 @@ let libRiver: ReturnType<typeof createRiverV2> | null = null;
 let categories: SettingsWorldCategories = { motion: [], lyrics: [] };
 let focusId = 'settings:tutorial';
 let view: 'cards' | 'river' | 'forgotten' | 'forgotten-artist' = 'cards';
-let riverCategory: 'motion' | 'lyrics' | null = null;
+let riverCategory: 'motion' | 'lyrics' | 'vault' | null = null;
+
+const vaultDefs: SettingDef[] = [
+  { id: 'library:location', type: 'action', label: 'Change Location', description: 'Change where Motive scans for files', value: () => '', activate: () => startVaultChoose() },
+  { id: 'library:move', type: 'action', label: 'Move Library', description: 'Your songs are copied to the folder you choose. Nothing is deleted.', value: () => '', activate: () => startVaultMove() },
+];
 let fieldToken = 0;
 let openChoiceId: string | null = null;
 let choiceFocus = 0;
@@ -188,19 +193,35 @@ const wordFor = (def: SettingDef): string => (def.value() === 'on' ? 'Toggle Off
 const cardEl = (id: string): HTMLElement | null =>
   root?.querySelector<HTMLElement>(`#settings-river .rv2-card[data-id="${id}"]`) ?? null;
 
-const defById = (id: string): SettingDef | null => {
-  if (riverCategory === null) return null;
-  return categories[riverCategory].find((d) => d.id === id) ?? null;
+const defsFor = (): SettingDef[] => {
+  if (riverCategory === 'vault') return vaultDefs;
+  if (riverCategory === null) return [];
+  return categories[riverCategory];
 };
 
-const riverEntries = (cat: 'motion' | 'lyrics'): RiverV2Entry[] =>
-  categories[cat].map((def) => ({
+const defById = (id: string): SettingDef | null => {
+  if (riverCategory === null) return null;
+  return defsFor().find((d) => d.id === id) ?? null;
+};
+
+const riverEntries = (cat: 'motion' | 'lyrics' | 'vault'): RiverV2Entry[] => {
+  if (cat === 'vault') {
+    return vaultDefs.map((def) => ({
+      id: def.id,
+      title: def.label,
+      meta: [],
+      art: null,
+      ghost: false,
+    }));
+  }
+  return categories[cat].map((def) => ({
     id: def.id,
     title: def.label,
     meta: [],
     art: null,
     ghost: def.enabled?.() === false,
   }));
+};
 
 let replayFromSettings = false;
 
@@ -243,7 +264,7 @@ const ensureVeil = (el: HTMLElement, def: SettingDef): void => {
 
 const syncRiverCards = (): void => {
   if (riverCategory === null) return;
-  for (const def of categories[riverCategory]) {
+  for (const def of defsFor()) {
     const el = cardEl(def.id);
     if (el === null) continue;
     if (def.type === 'toggle') {
@@ -366,8 +387,12 @@ const openChoice = (id: string): void => {
 
 const activateCenter = (): void => {
   if (riverCategory === null) return;
-  const def = categories[riverCategory][optionFocus];
+  const def = defsFor()[optionFocus];
   if (def === undefined || def.enabled?.() === false) return;
+  if (riverCategory === 'vault') {
+    def.activate?.();
+    return;
+  }
   // every card is two-stage now (owner ruling 2026-10-08): the first
   // click/Enter OPENS — a choice raises its options, a toggle raises its
   // On/Off word — and the second commits (click the word, or Enter again)
@@ -380,7 +405,7 @@ let optionFocus = 0;
 
 const syncOptionFocus = (): void => {
   if (riverCategory === null) return;
-  const focusId = categories[riverCategory][optionFocus]?.id ?? null;
+  const focusId = defsFor()[optionFocus]?.id ?? null;
   for (const el of document.querySelectorAll('#settings-river .rv2-card')) {
     el.classList.toggle('focused', el.getAttribute('data-id') === focusId);
   }
@@ -426,6 +451,23 @@ const startVaultMove = (): void => {
       void playlistsStore.remapPrefix(result.oldVault, result.newVault);
     }
     window.setTimeout(() => moveVeil?.classList.remove('on'), 450);
+  });
+};
+
+const startVaultChoose = (): void => {
+  void window.mr.vaultChoose().then((result) => {
+    if (moveVeil === null) return;
+    if (!result.ok) {
+      if (result.reason !== 'canceled') {
+        moveVeil.classList.add('on');
+        if (moveCount !== null) moveCount.textContent = result.reason ?? 'Could not change';
+        window.setTimeout(() => moveVeil?.classList.remove('on'), 1400);
+      }
+      return;
+    }
+    moveVeil.classList.add('on');
+    if (moveCount !== null) moveCount.textContent = 'Scanning…';
+    window.setTimeout(() => moveVeil?.classList.remove('on'), 700);
   });
 };
 
@@ -691,13 +733,13 @@ const exitForgottenArtist = (): void => {
 };
 
 const activateCard = (panel: 'tutorial' | 'motion' | 'lyrics' | 'vault' | 'forgotten'): void => {
-  if (panel === 'vault') startVaultMove();
+  if (panel === 'vault') enterRiver('vault');
   else if (panel === 'forgotten') enterForgotten();
   else if (panel === 'tutorial') replayTour();
   else enterRiver(panel);
 };
 
-const enterRiver = (cat: 'motion' | 'lyrics'): void => {
+const enterRiver = (cat: 'motion' | 'lyrics' | 'vault'): void => {
   if (root === null || view === 'river') return;
   view = 'river';
   riverCategory = cat;
@@ -721,7 +763,7 @@ const enterRiver = (cat: 'motion' | 'lyrics'): void => {
   window.setTimeout(() => {
     if (token !== fieldToken) return;
     if (subEl !== null) {
-      subEl.textContent = cat === 'motion' ? 'Motion' : 'Lyrics';
+      subEl.textContent = cat === 'motion' ? 'Motion' : cat === 'vault' ? 'Library' : 'Lyrics';
       subEl.classList.add('on');
     }
   }, 140);
@@ -807,7 +849,7 @@ export const settingsWorld = {
     if (riverEl !== null) root.append(riverEl);
     river.onEntryActivated((id) => {
       if (view !== 'river' || riverCategory === null) return;
-      const idx = categories[riverCategory].findIndex((d) => d.id === id);
+      const idx = defsFor().findIndex((d) => d.id === id);
       if (idx < 0) return;
       // One click activates any card (the chapter grammar); the focus follows.
       optionFocus = idx;

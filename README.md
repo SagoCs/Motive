@@ -8,7 +8,7 @@
 <p align="center">MOTIVE is a free, open-source local music player for Windows, designed for aesthetics and ease of use. Add your folders and MOTIVE organizes your library into a cosmic shelf of glowing squares, dresses the whole app in the playing song's color, and automatically finds synced lyrics through <a href="https://lrclib.net">LRCLIB</a>, with support for over 20+ languages.</p>
 
 <p align="center">
-<a href="https://github.com/SagoCs/Motive/releases/latest/download/Motive-Setup-1.0.0.exe">
+<a href="https://github.com/SagoCs/Motive/releases/latest/download/Motive-Setup-1.0.1.exe">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/download-dark.png">
     <img alt="Download Motive for Windows" src="assets/download.png" width="100%">

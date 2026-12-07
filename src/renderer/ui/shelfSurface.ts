@@ -1528,7 +1528,7 @@ const syncLibraryGuidance = (): void => {
   if (guidanceTitle === null || guidanceSub === null) return;
   guidanceTitle.textContent = '';
   guidanceSub.textContent = '';
-  if (guidanceBtn !== null) guidanceBtn.hidden = fresh;
+  if (guidanceBtn !== null) guidanceBtn.hidden = fresh || dead;
   syncVaultLine();
 };
 
@@ -1554,7 +1554,7 @@ const ensureEmptyWorld = (): HTMLDivElement => {
   crown.textContent = 'This world is empty';
   const sub = document.createElement('div');
   sub.className = 'empty-sub';
-  sub.textContent = 'Drag and drop songs onto the application, or add them to the folder';
+  sub.innerHTML = 'Drag and drop music files into MOTIVE, or add them manually to this folder.<br>Alternatively, choose a new music folder by going to SETTINGS → LIBRARY.';
   node.append(crown, sub);
   shelfRoot?.append(node);
   emptyWorld = node;
