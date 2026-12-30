@@ -1,0 +1,118 @@
+:root {
+  --void-0: #08090b;
+  --void-1: #0b0c0f;
+  --void-2: #111318;
+
+  --moon: #d4d6e2;
+  --moon-bright: #f0f2f6;
+  --moon-faint: rgba(212, 214, 226, 0.32);
+  --moon-ghost: rgba(212, 214, 226, 0.07);
+
+  --dim: #6f7594;
+  --crimson: #c25b74;
+
+  --radius-card: 16px;
+  --lyric-scale: 1;
+
+  --font-display: 'Sora', sans-serif;
+  --font-body: 'Sora', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  --ease-drift: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --text-rise-room-wait: 180ms;
+  --text-rise-room-time: 220ms;
+  --text-rise-overlay-wait: 160ms;
+  --text-rise-overlay-time: 240ms;
+  --handoff-out: 120ms;
+  --handoff-wait: 120ms;
+  --handoff-in: 220ms;
+  --shelf-tone-fade: 450ms ease;
+}
+
+@property --acc-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+@property --acc-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d4d6e2;
+}
+
+@property --acc-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+@property --hz-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #575757;
+}
+
+@property --hz-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #8a8a8a;
+}
+
+@property --stage {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #212121;
+}
+
+@property --acc-grad-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+@property --acc-grad-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d4d6e2;
+}
+
+@property --shelf-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: hsl(0 0% 9%);
+}
+
+@property --shelf-halo {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: hsl(0 0% 24%);
+}
+
+@property --shelf-ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+@property --shelf-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0f2f6;
+}
+
+:root {
+  --acc-a: #f0f2f6;
+  --acc-b: #d4d6e2;
+  --acc-glow: #f0f2f6;
+  --acc-grad-a: #f0f2f6;
+  --acc-grad-b: #d4d6e2;
+  --hz-a: #575757;
+  --hz-glow: #8a8a8a;
+  --stage: #212121;
+  --shelf-bg: hsl(0 0% 9%);
+  --shelf-halo: hsl(0 0% 24%);
+  --shelf-ink: #f0f2f6;
+  --shelf-glow: #f0f2f6;
+}
