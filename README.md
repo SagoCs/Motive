@@ -20,13 +20,10 @@ Your system may warn that MOTIVE is an unsigned publisher. This is normal. MOTIV
 
 ![Screenshots](docs/section-screenshots.svg)
 
-<table width="100%">
-  <tr>
-    <td width="50%"><img src="docs/screenshots/shelf.webp" alt="Main Shelf" /></td>
-    <td width="50%"><img src="docs/screenshots/queue.webp" alt="Queue" /></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/art-and-lyrics.webp" alt="Art and Lyrics" /></td>
-    <td width="50%"><img src="docs/screenshots/summon.webp" alt="Summon Search" /></td>
-  </tr>
-</table>
+![Main Shelf](docs/screenshots/shelf.webp)
+
+![Queue](docs/screenshots/queue.webp)
+
+![Art and Lyrics](docs/screenshots/art-and-lyrics.webp)
+
+![Summon Search](docs/screenshots/summon.webp)
